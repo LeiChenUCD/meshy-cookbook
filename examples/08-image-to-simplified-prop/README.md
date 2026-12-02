@@ -6,7 +6,7 @@ Build the sea chest as a dense model of more than a million triangles, then ask 
 |---|---|---|
 | ![The dense textured chest, about a million triangles](assets/dense.png) | ![The simplified chest at 20,000 quad faces, textures kept](assets/result.png) | ![Wireframe of the simplified chest showing its quad faces](assets/wireframe.png) |
 
-The wireframe is drawn from the actual simplified file: **19,602 faces** from a **20,000-face target**, almost all of them quads. [Preview provenance](assets/SOURCES.md).
+The wireframe is drawn from the actual simplified file: **19,833 faces** from a **20,000-face target**, almost all of them quads. [Preview provenance](assets/SOURCES.md).
 
 ## What you'll make
 
@@ -14,7 +14,7 @@ The sea chest comes back twice: as the dense model Meshy builds from the image, 
 
 The remesh also chooses the kind of face: this recipe asks for quads, four-sided faces laid out in flowing rows. That layout of faces is called the topology, and 3D artists prefer quads because a quad mesh bends smoothly when it is animated and can be smoothed further without ridges. A triangle mesh is the other option.
 
-You get the simplified chest as a GLB, a file that packages the mesh and its textures together, and as an FBX, the format Unity and Unreal prefer. The FBX keeps the quads. The GLB stores each quad as two triangles, because that is the only face a GLB can hold, so the same mesh counts as about 39,000 triangles there. You also keep the dense model from the first stage, so you can compare the two.
+You get the simplified chest as a GLB, a file that packages the mesh and its textures together, and as an FBX, the format Unity and Unreal prefer. The FBX keeps the quads. The GLB stores each quad as two triangles, because that is the only face a GLB can hold, so the same mesh counts as about 40,000 triangles there. You also keep the dense model from the first stage, so you can compare the two.
 
 To get there, you'll:
 
@@ -22,13 +22,13 @@ To get there, you'll:
 2. Check that the image shows one object with a clean outline.
 3. Choose how many faces the simplified mesh should have.
 4. Start the run and approve the credit cost.
-5. Wait about two minutes while Meshy builds the dense model.
+5. Wait about a minute and a half while Meshy builds the dense model.
 6. Wait about two minutes while Meshy rebuilds the mesh at the count you chose.
 7. Compare the two versions and look at the quads.
 
 - **Start with:** One PNG or JPEG image, plus a face count for the simplified mesh. The sea chest shown above is included.
 - **Receive:** The simplified chest (`simplified-prop.glb` and `simplified-prop.fbx`), the dense chest (`dense-prop.glb`) and a preview image of each.
-- **Allow:** about four minutes for generation, plus time for first-time setup.
+- **Allow:** about three and a half minutes for generation, plus time for first-time setup.
 - **Budget:** about 35 Meshy credits for the default example: 30 to build the dense model and 5 to simplify it.
 
 These are recorded sample costs and timings, not guarantees. Your generated result will vary. [Check current API pricing](https://docs.meshy.ai/en/api/pricing) before you run it.
@@ -83,10 +83,10 @@ The face count is the one setting in this recipe. You ask for a number of faces 
 
 | You ask for | You get | What it looks like |
 |---|---|---|
-| 2,000 | 2,262 faces | The silhouette holds and the padlock is a few dozen quads. The barnacles become lumps. |
-| 5,000 | 6,198 faces | The strap edges and the rivets have their own rows of quads. |
-| 20,000 | 19,602–20,001 faces | Every detail of the dense model has clean quads of its own. This is the default, pictured above. |
-| 100,000 | 98,299 faces | Close to the dense model in shape. The wireframe is nearly solid at this size. |
+| 2,000 | 2,429 faces | The silhouette holds and the padlock is a few dozen quads. The barnacles become lumps. |
+| 5,000 | 5,670 faces | The strap edges and the rivets have their own rows of quads. |
+| 20,000 | 19,833 faces | Every detail of the dense model has clean quads of its own. This is the default, pictured above. |
+| 100,000 | 98,092 faces | Close to the dense model in shape. The wireframe is nearly solid at this size. |
 
 The number you ask for is a target, not an exact count. Meshy lays a new surface of quads over the dense shape, and how many faces that takes depends on how complex the shape is: every strap edge, rivet and opening such as the padlock's ring needs enough faces to keep its form. That minimum is why the small targets come back above the number, while the large ones land within a few percent of it. A handful of triangles appear where rows of quads meet.
 
@@ -100,11 +100,11 @@ Paste this prompt. The agent quotes the cost and waits for your approval before 
 Run cookbook 08, the simplify recipe, with the included sea chest and the default 20,000-face target. Tell me the expected credit cost and wait for my approval before generating. While it runs, tell me when each stage finishes. When everything is done, show me where the files were saved.
 ```
 
-Expect a quote of about 30 credits to build the dense model and 5 to simplify it. Once you approve, the recipe runs both stages back to back and the agent reports progress. The whole run takes about four minutes, so keep the terminal open and read ahead to see what is happening.
+Expect a quote of about 30 credits to build the dense model and 5 to simplify it. Once you approve, the recipe runs both stages back to back and the agent reports progress. The whole run takes about three and a half minutes, so keep the terminal open and read ahead to see what is happening.
 
 ## Step 5: Meshy builds the dense model
 
-This stage takes about two minutes. Meshy reads the sea chest image and builds a complete mesh from it, then generates its textures: a base color texture, the image that gives the mesh its colors, plus PBR maps, short for physically based rendering, three more images that tell a viewer how each part of the surface reflects light. Expect more than a million triangles and a file of about 45 to 50 MB.
+This stage takes about a minute and a half. Meshy reads the sea chest image and builds a complete mesh from it, then generates its textures: a base color texture, the image that gives the mesh its colors, plus PBR maps, short for physically based rendering, three more images that tell a viewer how each part of the surface reflects light. Expect more than a million triangles and a file of about 50 MB.
 
 | The dense chest, exactly as it comes back from the first stage |
 |---|
@@ -120,11 +120,11 @@ This stage takes about two minutes. Meshy takes the dense chest it just built, w
 2. **Unwraps the new mesh.** It creates a UV layout, the map that says which spot on a texture image lands on which face of the mesh.
 3. **Re-bakes the textures.** It transfers the base color texture and the PBR maps from the dense model onto the new layout, so the simplified chest keeps its colors, its rust and its surface detail.
 
-| The simplified chest. About 20,000 quads instead of 1.3 million triangles, with the same textures |
+| The simplified chest. About 20,000 quads instead of 1.2 million triangles, with the same textures |
 |---|
 | ![The simplified chest at 20,000 quad faces, textures kept](assets/result.png) |
 
-One limit to know: the simplified GLB is still about 21 MB, because the remesh writes its three re-baked texture images as PNG and they make up almost all of the file. The mesh itself shrinks from about 38 MB of geometry to about 1 MB.
+One limit to know: the simplified GLB is still about 14 MB, because the remesh writes its three re-baked texture images as PNG and they make up almost all of the file. The mesh itself shrinks from about 38 MB of geometry to about 1 MB.
 
 ## Step 7: Compare the two versions and look at the quads
 
@@ -179,7 +179,7 @@ Save a copy of your first result before generating another version. Changing the
 **Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/remesh` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
-**Last verified run measurements:** September 27, 2026 · [Sample result](sample-result.json)
+**Last verified run measurements:** December 2, 2026 · [Sample result](sample-result.json)
 
 The remesh endpoint rebuilds the mesh of a model Meshy already made, at a target polygon count and in quad or triangle topology, re-bakes its textures onto the new mesh, and exports it in the formats you ask for. This recipe builds its input with the same textured image-to-3d request as the [character recipe](../01-image-to-3d-character/), chains the two tasks with `input_task_id`, and downloads the dense GLB as well as the simplified GLB and FBX. The model never leaves Meshy between the stages.
 
@@ -295,30 +295,30 @@ client.download(task["output"]["thumbnail_url"], output / "simplified-prop-thumb
 
 ## What you get
 
-These are measurements of the two recorded sample runs, one per language. The Python run's files are pictured above.
+These are measurements of the recorded Python run of December 2, 2026, whose files are pictured above.
 
 | File | Contents |
 |---|---|
-| `dense-prop.glb` | 1,158,688–1,329,968 triangles; 615,718–705,150 vertices; one material with three embedded JPEG images; 44.8–50.0 MB; 1.90 m on the longest side |
-| `simplified-prop.fbx` | 19,602–20,001 faces, of which 19,579–19,977 are quads and the rest triangles; 16.8–18.0 MB |
-| `simplified-prop.glb` | The same mesh as 39,181–39,978 triangles; 28,362–28,947 vertices; one material with three embedded PNG images of about 19.6 MB in total, plus about 1.1 MB of geometry; 20.7–22.3 MB |
+| `dense-prop.glb` | 1,213,860 triangles; 729,769 vertices; one material with three embedded images (a JPEG base color, a PNG metallic-roughness map and a PNG normal map); 52.2 MB; 1.90 m on the longest side |
+| `simplified-prop.fbx` | 19,833 faces, of which 19,807 are quads and the rest triangles; 12.9 MB |
+| `simplified-prop.glb` | The same mesh as 39,640 triangles; 29,883 vertices; one material with three embedded PNG images of about 12.8 MB in total, plus about 1.2 MB of geometry; 14.0 MB |
 | `dense-prop-thumbnail.png`, `simplified-prop-thumbnail.png` | 512 × 512 previews |
 
-The model stage took 108–109 seconds and the remesh stage 133–139 seconds; each language's run finished in 249–257 seconds from start to files on disk.
+The model stage took 78 seconds and the remesh stage 125 seconds, and the run finished in 210 seconds from start to files on disk.
 
 ## Compare face counts
 
-These are sample measurements of five remeshes of one dense chest (the Python run's model task, 1,329,968 triangles), one per setting, on September 27, 2026. Face counts come from the FBX files.
+These are sample measurements of five remeshes of one dense chest (the Python run's model task, 1,213,860 triangles), one per setting, on December 2, 2026. Face counts come from the FBX files.
 
 | Setting | Faces | Quads | GLB triangles | Remesh time | GLB size |
 |---|---|---|---|---|---|
-| quad, 2,000 | 2,262 | 2,235 | 4,497 | 128 s | 22.1 MB |
-| quad, 5,000 | 6,198 | 6,090 | 12,288 | 129 s | 24.0 MB |
-| quad, 20,000 | 19,602 | 19,579 | 39,181 | 133 s | 20.7 MB |
-| quad, 100,000 | 98,299 | 95,361 (plus 928 five-sided faces) | 195,516 | 162 s | 27.2 MB |
-| triangle, 20,000 | 19,769 | 0 | 19,769 | 114 s | 26.7 MB |
+| quad, 2,000 | 2,429 | 2,365 | 4,794 | 118 s | 15.2 MB |
+| quad, 5,000 | 5,670 | 5,636 (plus one five-sided face) | 11,308 | 108 s | 13.6 MB |
+| quad, 20,000 | 19,833 | 19,807 | 39,640 | 125 s | 14.0 MB |
+| quad, 100,000 | 98,092 | 95,201 (plus 906 five-sided faces) | 195,105 | 146 s | 20.1 MB |
+| triangle, 20,000 | 19,194 | 0 | 19,194 | 84 s | 16.5 MB |
 
-The file size does not follow the count: 19 to 26 MB of every file is the three re-baked PNG texture images, and the geometry is 0.1 to 6 MB of it. The quad results came back 13 percent above the 2,000 target and 24 percent above 5,000, and within 2 percent of 20,000 and 100,000; the triangle result was within 2 percent.
+The file size does not follow the count: 12.8 to 15.4 MB of every file is the three re-baked PNG texture images, and the geometry is 0.2 to 6.8 MB of it. The quad results came back 21 percent above the 2,000 target and 13 percent above 5,000, and within 2 percent of 20,000 and 100,000; the triangle result came back 4 percent below its target.
 
 ## Parameters worth changing
 

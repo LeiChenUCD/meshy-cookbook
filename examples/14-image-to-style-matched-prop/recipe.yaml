@@ -56,20 +56,19 @@ languages:
 estimates:
   credits: 27
   time_seconds:
-    min: 69
-    max: 160
-  basis: Five live runs on November 3, 2026, from fresh copies of the repository, each
-    27 credits. The two verification runs, one per language with the default sample,
-    took 144–160 seconds from start to files on disk, with the Meshy N1 texture stage
-    at 99–111 seconds. Three more Python runs with other descriptions (the well, the
-    buoy and the rowboat in the README) took 69–79 seconds, with N1 at 17–20 seconds.
-    The concept stage took 30–39 seconds and the mesh stage 8–14 seconds throughout.
-    Observed range, not a service guarantee.
-last_verified: '2026-11-03'
-verification_note: Live Python and TypeScript runs on November 3, 2026, from a fresh
-  copy of the repository. Each cost 12 credits for the concept image, 5 for the mesh
-  and 10 for the Meshy N1 texture, read from consumed_credits. Neither run needed a
-  resume.
+    min: 79
+    max: 97
+  basis: Four live Python runs on December 2, 2026, each 27 credits. The recorded
+    run with the default signpost took 92 seconds from start to files on disk, and
+    three more with other descriptions (the well, the buoy and the rowboat in the README)
+    took 79 to 97 seconds. The concept stage took 32 to 54 seconds, the mesh stage 12 to 14
+    seconds and the Meshy N1 texture stage 18 to 22 seconds throughout. Observed range,
+    not a service guarantee.
+last_verified: '2026-12-02'
+verification_note: Live Python run on December 2, 2026. It cost 12 credits for the
+  concept image, 5 for the mesh and 10 for the Meshy N1 texture, read from consumed_credits,
+  and did not need a resume. The pictured previews come from the November 3, 2026
+  runs.
 previews:
 - path: input/seaside-cottage.png
   alt: Included concept art, a round cottage with an orange tiled roof

@@ -6,11 +6,11 @@ Build the armored character as a mesh from one image, check that the mesh is pri
 |---|---|---|
 | ![Armored character concept art](input/concept-art.png) | ![The untextured armored character mesh](assets/model.png) | ![The armored character cut into six parts standing on the build plate, each in its own filament color](assets/result.png) |
 
-The parts picture is drawn from the actual split file: the six parts as they stand on the plate, each in the filament color Meshy assigns to it. [Preview provenance](assets/SOURCES.md).
+The parts picture is drawn from the split file of a run on September 27, 2026: the six parts as they stand on the plate, each in the filament color Meshy assigns to it. [Preview provenance](assets/SOURCES.md).
 
 ## What you'll make
 
-The armored character comes back cut into six parts that each stand on a flat cut face, ready to print and glue: the head, the torso, both arms and both legs. A 3D printer prints only the mesh, the shape, a surface made of many small triangles, in whatever filament is loaded, and has no use for textures, the images that give a model its color. So this recipe asks Meshy for the mesh alone, which saves 10 credits, and the split would drop the textures anyway.
+The armored character comes back cut into parts that each stand on a flat cut face, ready to print and glue, such as the head, the torso, both arms and both legs. A 3D printer prints only the mesh, the shape, a surface made of many small triangles, in whatever filament is loaded, and has no use for textures, the images that give a model its color. So this recipe asks Meshy for the mesh alone, which saves 10 credits, and the split would drop the textures anyway.
 
 This figure does not print well in one piece. The arms stick out and need support material under them, and a figure taller than the printer does not fit at all. Makers cut such a model into parts, print each part resting on a flat face, and glue the parts together. Auto Split does the cutting: Meshy chooses where to cut, rebuilds each part as a solid piece with a flat cut face, thickens any wall a cut left too thin, and stands the parts on the build plate, the flat surface a printer prints on.
 
@@ -86,7 +86,7 @@ Expect a quote of about 30 credits: 20 to build the mesh and 10 to split it. Onc
 
 ## Step 4: Meshy builds the mesh
 
-This stage takes under a minute. Meshy reads the image and builds a complete mesh from it, including the back and the sides the picture does not show. The recipe asks for the mesh only, so no textures are generated: the mesh comes back gray, and the stage costs 20 credits instead of the 30 the [character recipe](../01-image-to-3d-character/) spends to build the same figure with textures. Expect about a million triangles.
+This stage takes under a minute. Meshy reads the image and builds a complete mesh from it, including the back and the sides the picture does not show. The recipe asks for the mesh only, so no textures are generated: the mesh comes back gray, and the stage costs 20 credits instead of the 30 the [character recipe](../01-image-to-3d-character/) spends to build the same figure with textures. Expect between 800,000 and a million triangles.
 
 | The untextured mesh, exactly as it comes back from the first stage |
 |---|
@@ -121,7 +121,7 @@ This stage takes about two minutes. Meshy takes the mesh it just built, which ne
 |---|
 | ![The armored character cut into six parts standing on the build plate, each in its own filament color](assets/result.png) |
 
-The colors only tell the parts apart. The file carries one flat color per part and none of the textures, so the parts print in whatever filament you load. Expect six parts for the armored character: the head, the torso, both arms and both legs.
+The colors only tell the parts apart. The file carries one flat color per part and none of the textures, so the parts print in whatever filament you load. Expect about six parts for the armored character, such as the head, the torso, both arms and both legs. The cuts can differ from run to run: of three splits of the armored character on December 2, 2026, one returned those six parts, one kept both legs in one piece for five, and one also cut off two armor plates and four small slivers, for twelve.
 
 One limit to know: the split accepts models Meshy built with Meshy 6 or later. A Smart Topology model, such as the oak from the [low-poly recipe](../02-image-to-low-poly-prop/), is rejected before anything is charged.
 
@@ -143,7 +143,7 @@ You don't need to install anything to take a first look. Open the [API console l
 Help me open output/printable-parts.3mf in a slicer. If Bambu Studio or PrusaSlicer is installed, open the file there so I can see each part as a separate object. Otherwise help me install one of them, or open output/printable-parts.glb in Blender or a free GLB viewer so I can look at the parts.
 ```
 
-The split arrives as one object with six parts, one per piece, and each part is assigned its own filament so it shows in its own color. In Bambu Studio, switch the process panel from Global to Objects to see the object and its parts listed; click a part to select it on the plate. Check three things before you print. First, the size: the parts arrive scaled to fit a 150 mm square on the plate, so the legs stand about 130 mm tall. To print larger or smaller, select every part and scale them together, so they stay in proportion. Second, the cut faces: each part should rest on the plate on its flat cut face, with the detailed side up. Third, what still overhangs: an arm lying on its cut face may still have a hand in the air, and the slicer adds supports there when you slice. The six filaments only tell the parts apart, so set every part to the filament you loaded unless your printer holds several. Then slice as you would any model, print, and glue the parts along their cut faces.
+The split arrives as one object with one part per piece, and each part is assigned a filament so the parts show in different colors; matching parts, such as the two arms, can share one. In Bambu Studio, switch the process panel from Global to Objects to see the object and its parts listed; click a part to select it on the plate. Check three things before you print. First, the size: the parts arrive scaled to fit a 150 mm square on the plate, so the legs stand about 130 mm tall. To print larger or smaller, select every part and scale them together, so they stay in proportion. Second, the cut faces: each part should rest on the plate on its flat cut face, with the detailed side up. Third, what still overhangs: an arm lying on its cut face may still have a hand in the air, and the slicer adds supports there when you slice. The filaments only tell the parts apart, so set every part to the filament you loaded unless your printer holds several. Then slice as you would any model, print, and glue the parts along their cut faces.
 
 What comes next depends on what you want:
 
@@ -175,7 +175,7 @@ Save a copy of your first result before generating another version. Changing the
 **Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/print/analyze` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/print/split` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
-**Last verified run measurements:** September 27, 2026 · [Sample result](sample-result.json)
+**Last verified run measurements:** December 2, 2026 · [Sample result](sample-result.json)
 
 The Auto Split endpoint cuts the model of a finished Meshy task into separately printable parts, reinforces the thin regions its cuts leave, and exports every part as its own object in the formats you ask for, assembled or laid out on the build plate. The Analyze Printability endpoint reports watertightness, volume, holes, non-manifold edges, degenerate faces and thin walls for a finished task, and consumes no credits. This recipe builds its input with an untextured image-to-3d request, because a split gives each part a flat color unless you ask it to keep the texture, chains the three tasks with `input_task_id`, and downloads the split as 3MF and GLB. The model never leaves Meshy between the stages.
 
@@ -257,7 +257,7 @@ model = client.wait(model_id, label="model")
 client.download(model["output"]["thumbnail_url"], output / "model-thumbnail.png")
 ```
 
-3. **Check printability.** `client.create` POSTs to `/openapi/v2/print/analyze` with `input_task_id` pointing at the model task. The task is free and finishes in about a second; it is ready at once when Meshy has already analyzed the model.
+3. **Check printability.** `client.create` POSTs to `/openapi/v2/print/analyze` with `input_task_id` pointing at the model task. The task is free and finishes in seconds.
 
 ```python
 check_id = client.create("print/analyze", {"input_task_id": model_id})
@@ -294,16 +294,18 @@ client.download(task["output"]["thumbnail_url"], output / "printable-parts-thumb
 
 ## What you get
 
-These are measurements of the two recorded sample runs, one per language. The Python run's files are pictured above.
+These are measurements of the recorded Python run of December 2, 2026. The pictures above come from an earlier run on September 27, 2026, whose split returned six parts.
 
 | File | Contents |
 |---|---|
-| `printable-parts.3mf` | Six parts (head, torso, two arms, two legs) as one object with one mesh per part, 965,906–1,069,452 triangles in total, in millimeters on a 141–145 × 150 mm footprint with every part resting on the plate; the legs stand 132–140 mm tall. Written as a Bambu Studio project with one filament per part and a Bambu Lab X1 Carbon profile; 12.9–14.3 MB |
-| `printable-parts.glb` | The same six parts as six meshes with a flat vertex color each and no materials, at meter scale (1.2–1.3 × 1.2–1.3 × 1.4–1.5 m in the plate layout); 19.3–21.4 MB |
-| `printability.json` | `status` warning; `is_watertight` true, 0 holes, 0 non-manifold edges, 510,393–631,467 degenerate faces, `volume` 0.175–0.179 |
+| `printable-parts.3mf` | Twelve parts as one object with one mesh per part, 869,516 triangles in total, in millimeters on a 149.5 × 150.0 mm footprint with every part resting on the plate; the legs stand 133.2 mm tall. The parts are the head, the torso, both arms, both legs, two curved armor plates about 33 × 38 mm and four slivers 18 to 24 mm long. Written as a Bambu Studio project with nine filaments, matching parts sharing one, and a Bambu Lab X1 Carbon profile; 11.6 MB |
+| `printable-parts.glb` | The same twelve parts as twelve meshes with a flat vertex color each and no materials, at meter scale (1.19 × 1.20 m in the plate layout, 1.06 m tall); 17.4 MB |
+| `printability.json` | `status` warning; `is_watertight` true, 0 holes, 0 non-manifold edges, 411,231 degenerate faces, `volume` 0.169; thin walls on 0.15% of the surface |
 | `model-thumbnail.png`, `printable-parts-thumbnail.png` | 512 × 512 previews |
 
-The mesh stage took 31–37 seconds, the check 1 second and the split 95–120 seconds; each language's run finished in 139–173 seconds from start to files on disk. The raw mesh has about 940,000 triangles at meter scale, and none of them has zero area: the `degenerate_faces` count equals the number of triangles smaller than one square millimeter (510,393 of 938,624 in the Python run), so on a dense Meshy mesh the warning is expected. The split preserved the mesh's volume to five decimal places. A Smart Topology task sent to the split endpoint on the same day was rejected with `400 Auto Split does not support Smart Topology (meshy-t2) models` and nothing was charged.
+The mesh stage took 17 seconds, the check 7 seconds and the split 137 seconds; the run finished in 170 seconds from start to files on disk. The raw mesh has 818,340 triangles at meter scale, and none of them has zero area: the `degenerate_faces` count equals the number of triangles smaller than one square millimeter, so on a dense Meshy mesh the warning is expected. The split preserved the mesh's volume to five decimal places.
+
+The cuts vary from run to run. Splitting the same mesh again the same day returned six parts: the head, the torso, both arms and both legs, with the two arms sharing a filament. A second full run built a new mesh of 984,914 triangles and split it into five parts, with both legs in one piece, in 158 seconds. A Smart Topology task sent to the split endpoint on the same day was rejected with `400 Auto Split does not support Smart Topology (meshy-t2) models` and nothing was charged.
 
 ## Parameters worth changing
 
@@ -316,7 +318,7 @@ The mesh stage took 31–37 seconds, the check 1 second and the split 95–120 s
 | [`target_formats`](https://docs.meshy.ai/en/api/v2/auto-split#create-an-auto-split-task) | `["glb", "3mf"]` | `glb` is always produced. `"obj"`, `"fbx"`, `"usdz"` and `"blend"` also keep one object per part; `"stl"` fuses every part into one solid |
 | [`connectors`](https://docs.meshy.ai/en/api/v2/auto-split#create-an-auto-split-task) | omitted (`false`) | `true` adds a mortise-and-tenon joint at each cut. `connector_type` is `"cube"` or `"cylinder"`; `connector_size` is a fraction of the cut face and `connector_height` a length in the GLB's units, each from 0.1 to 0.8 |
 | [`keep_texture`](https://docs.meshy.ai/en/api/v2/auto-split#create-an-auto-split-task) | omitted (`false`) | `true` keeps a textured input's texture on every part, in GLB, FBX, USDZ and Blend files, for the same credits; the split takes about twice as long. Off, each part gets a flat color. STL and 3MF files hold geometry only |
-| [`input_task_id`](https://docs.meshy.ai/en/api/v2/analyze-printability#create-an-analyze-printability-task) (print/analyze) | the image-to-3d task ID | Or `model_url` with a public URL of a GLB, glTF, OBJ, FBX or STL up to 400 MB, or a GLB or glTF data URI up to 100 MB, to check a file you already have. The docs list generation, remesh and retexture tasks; a split task's ID was accepted too on September 27, 2026, and reported the same metrics as the model |
+| [`input_task_id`](https://docs.meshy.ai/en/api/v2/analyze-printability#create-an-analyze-printability-task) (print/analyze) | the image-to-3d task ID | Or `model_url` with a public URL of a GLB, glTF, OBJ, FBX or STL up to 400 MB, or a GLB or glTF data URI up to 100 MB, to check a file you already have. The docs list generation, remesh and retexture tasks; a split task's ID was accepted too on December 2, 2026, and reported the same volume as the model |
 | [`printer_type`, `intended_print_height_mm`](https://docs.meshy.ai/en/api/v2/analyze-printability#create-an-analyze-printability-task) (print/analyze) | omitted (`fdm`, 150 mm tall) | The printer sets the thinnest wall that prints: 1.0 mm for `fdm`, 0.8 mm for `sla`, 2.0 mm for `full_color`. Send the height you plan to print, or `intended_print_longest_side_mm`, to judge the walls at that size; the model itself is not scaled |
 
 `ai_model` is omitted on the model stage, so it follows the API's current default; the printability and Auto Split endpoints have no model selection.

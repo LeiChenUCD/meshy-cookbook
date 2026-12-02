@@ -8,7 +8,7 @@ Character Studio is a web app you run on your own computer. Describe a character
 |---|---|---|
 | ![Character Studio with a copper robot barista in a green apron standing idle on the gray studio stage, between the Create and Direct panels](assets/studio.png) | ![The same robot in gold metal on a night-blue stage, mid-way through the All Night Dance](assets/directed.png) | ![The robot as a lime wireframe on a black stage, with the blue lines of its skeleton drawn inside](assets/skeleton.png) |
 
-The pictures show the robot barista the app generated from its built-in Robot barista prompt, 61,680 triangles with a 24-joint skeleton, for 38 credits, Meshy's unit of payment. [Where these screenshots came from](assets/SOURCES.md).
+The pictures show a robot barista the app generated on November 24, 2026 from its built-in Robot barista prompt, 61,680 triangles, for 38 credits, Meshy's unit of payment. [Where these screenshots came from](assets/SOURCES.md).
 
 ## What you'll make
 
@@ -21,7 +21,7 @@ Write one sentence about a character, press **Generate character**, and the app 
 3. **Rigging skeleton** (Rigging, 5 credits). Meshy places a skeleton of 28 joints inside the mesh, works out which part of the mesh each joint moves (the skin weights), scales the character to 1.7 meters, and adds a walk and a run.
 4. **Teaching it to idle** (Animation, 3 credits). Meshy fits the Idle motion from its animation library onto the skeleton, which is called retargeting, and the character starts shifting its weight.
 
-That's 38 credits. Our two runs took 2 minutes 21 seconds and 3 minutes 37 seconds. After that, the controls on the right cost nothing, with two exceptions that ask Meshy for a new clip: the first time you play a library animation on a character (3 credits, about 10 seconds), and a move you describe in words (13 credits, about 30 seconds).
+That's 38 credits. Our two most recent runs took 2 minutes 40 seconds and 3 minutes 27 seconds. After that, the controls on the right cost nothing, with two exceptions that ask Meshy for a new clip: the first time you play a library animation on a character (3 credits, under 10 seconds), and a move you describe in words (13 credits, about 40 seconds).
 
 The app's own server is the only part that talks to Meshy. Your browser never sees Meshy's download links, because model files pass through the app's server, and with your key in `app/.env`, the app's settings file from Step 1, it never sees the key either. The app saves each character's prompt and Meshy task IDs in your browser, so a reload keeps them, and a reload in the middle of a generation picks up the same Meshy tasks instead of paying for new ones.
 
@@ -77,7 +77,7 @@ When there's more than one, a key in the dialog comes first, then `MESHY_API_KEY
 
 Click **Robot barista** under the **Character prompt** box to fill in the sample, or write your own: one character, on two legs, whole body in view. Press **Generate character**. The hint under the button repeats the price, 38 credits, and Meshy charges each task when it starts.
 
-The left column lists the four steps with a progress bar for the one running, and the stage builds the character in front of you: a gray mesh first, then the painted model dissolving in, then the skeleton, then the idle. In the robot barista run the steps took about 60, 42, 30 and 9 seconds, 141 seconds in all. A second character, from the prompt "A funky Viking", took 217 seconds.
+The left column lists the four steps with a progress bar for the one running, and the stage builds the character in front of you: a gray mesh first, then the painted model dissolving in, then the skeleton, then the idle. In a robot barista run the steps took about 80, 36, 22 and 9 seconds, 160 seconds in all. A second character, from the prompt "A funky Viking", took 207 seconds.
 
 When the character appears under **Characters** and starts to idle, check three things:
 
@@ -93,9 +93,9 @@ Every control in the **Direct** column changes the character on the stage:
 
 | Control | What it does | Cost |
 |---|---|---|
-| **Animation** | Search Meshy's library of 678 animations for two-legged characters by name. Walk, Run and Idle came with the character | 3 credits and about 10 seconds the first time you play one on this character, while the hint reads "Retargeting onto your character…". Free after that |
+| **Animation** | Search Meshy's library of 678 animations for two-legged characters by name. Walk, Run and Idle came with the character | 3 credits and under 10 seconds the first time you play one on this character, while the hint reads "Retargeting onto your character…". Free after that |
 | **Play** and **Speed** | Pause the clip, or play it from 0.1 to 2 times normal speed | Free |
-| **Motion prompt** and **Generate motion** | Describe a move the library doesn't have. Meshy's Text to Motion makes a 6-second clip, then fits it onto your character's skeleton. The clip joins the Animation list | 13 credits (10 for the motion, 3 to fit it), about 30 seconds |
+| **Motion prompt** and **Generate motion** | Describe a move the library doesn't have. Meshy's Text to Motion makes a 6-second clip, then fits it onto your character's skeleton. The clip joins the Animation list | 13 credits (10 for the motion, 3 to fit it), about 40 seconds |
 | **Camera** and **Auto-rotate** | Frame the shot: Hero, Front, Side, Back or Face, with an optional slow orbit | Free |
 | **Finish** | Original keeps Meshy's textures. Matte and Metal swap them for one plain material, and Wire shows the triangles | Free |
 | **Tint** | Color the finish: any color, or one of six presets | Free |
@@ -104,7 +104,7 @@ Every control in the **Direct** column changes the character on the stage:
 
 To make the middle picture at the top of this page, set **Finish** to Metal, pick the gold **Tint** swatch, set **Backdrop** to Night, and search **Animation** for "dance". The All Night Dance costs 3 credits the first time.
 
-Meshy returns each animation as a full copy of the character, about 13 MB, so the stage keeps the model it already loaded and takes only the motion from each new file. Switching between clips you have played before is instant.
+Meshy returns each animation as a full copy of the character, about 15 MB, so the stage keeps the model it already loaded and takes only the motion from each new file. Switching between clips you have played before is instant.
 
 ## Step 5: Hand the controls to the director
 
@@ -177,7 +177,7 @@ In examples/17-character-studio/app, change the triangle target the app asks Mes
 **Endpoints:** `POST /openapi/v2/text-to-3d` (`should_texture: false`) → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/retexture` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/rigging` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/animations` → `GET /openapi/v2/tasks/:id`; for a described move, `POST /openapi/v2/text-to-motion` → `GET /openapi/v2/tasks/:id` first. `GET /openapi/v2/animations/library` and `GET /openapi/v2/balance` are free\
 **Stack:** Next.js 16.4 on Node.js 22+, React 19.3, three.js 0.186 with react-three-fiber 9.8 and drei 10.7, UI SDK 0.1.0-beta.16, AI SDK 7 with the Anthropic provider or Vercel AI Gateway; optionally the Meshy CLI 0.8.6 or newer\
 **Source:** [Meshy client](app/src/lib/meshy.ts) · [Pipeline](app/src/lib/pipeline.ts) · [Stage](app/src/components/stage.tsx) · [Director bridge](app/src/lib/agent.ts) · [Director route](app/src/app/api/chat/route.ts)\
-**Last verified run measurements:** November 24, 2026 · [Sample result](sample-result.json)
+**Last verified run measurements:** December 2, 2026 · [Sample result](sample-result.json)
 
 The browser runs the pipeline: it asks the app's server to create each task, polls it, and saves each task ID as it gets it, which is how a reload resumes. The server creates each task on its own endpoint and reads every task, whatever its kind, from `GET /openapi/v2/tasks/:id`, whose results are under `output`. The server holds the key, adds it to each Meshy request, and proxies model files, so the signed download links Meshy returns never reach the browser. The director's three tools, `snapshot`, `query` and `act`, have no code on the server: each call goes back to the browser, runs on the page's controls, and returns the result to the model.
 
@@ -267,18 +267,18 @@ Meshy returns each result as a GLB, a single file that holds the mesh, its textu
 Without spending any credits, list my five newest Meshy rigging tasks: call GET https://api.meshy.ai/openapi/v2/tasks?type=rig&page_size=5 with the MESHY_API_KEY in examples/17-character-studio/app/.env, or with meshy api --v2 if I'm signed in to the Meshy CLI instead, and show each task's ID and creation time. When I pick one, download the rigged character GLB and FBX and the walking and running GLB files listed in its output into a folder I name, and tell me the file names and sizes.
 ```
 
-Each animation you played is a separate animation task with its own file. Every generation made with your key is also listed in your Meshy account's [API console logs](https://www.meshy.ai/api-console/logs). The files of the recorded robot barista run, from November 24, 2026, measured:
+Each animation you played is a separate animation task with its own file. Every generation made with your key is also listed in your Meshy account's [API console logs](https://www.meshy.ai/api-console/logs). The files of the recorded robot barista run, from December 2, 2026, measured:
 
 | File | Step | Contents |
 |---|---|---|
-| `model.glb` | Sculpting mesh | 61,680 triangles, no materials, 2.4 MB |
-| `model.glb` | Painting textures | The same mesh with three 2,048 px JPEG textures: base color, metallic-roughness and normal; 11.3 MB |
-| `Character_output.glb` | Rigging skeleton | The textured mesh with one 24-joint skin, 1.70 m tall, 13.3 MB; the rigging task also returns walk (1.07 s) and run (0.67 s) files |
-| `Animation_Idle_withSkin.glb` | Teaching it to idle, action 0 | The whole rigged character again, with a 4.03-second Idle clip, 13.4 MB |
+| `model.glb` | Sculpting mesh | 61,532 triangles, no materials, 2.4 MB |
+| `model.glb` | Painting textures | The same mesh with three 2,048 px textures: a JPEG base color and PNG metallic-roughness and normal maps; 12.5 MB |
+| `Character_output.glb` | Rigging skeleton | The textured mesh with one 28-joint skin, 1.70 m tall, 14.5 MB; the rigging task also returns walk (1.03 s) and run (0.63 s) files |
+| `Animation_Idle_withSkin.glb` | Teaching it to idle, action 0 | The whole rigged character again, with a 4.0-second Idle clip, 14.7 MB |
 
-Library clips from the same run were 5.37 seconds (Big Wave Hello), 8.20 (All Night Dance) and 9.37 (Victory Cheer), and a move described in words was 5.97 seconds of the 6 asked for. Each animation file was 13.4 to 13.5 MB. The Viking from the second run was 20.4 MB rigged.
+Library clips from the same run were 5.33 seconds (Big Wave Hello), 8.17 (All Night Dance) and 9.33 (Victory Cheer), and a move described in words was 5.97 seconds of the 6 asked for. Each animation file was 14.7 to 15.0 MB. The Viking from the second run had 62,266 triangles and was 21.0 MB rigged.
 
-These are measurements of two runs, not guarantees: the triangle count lands near the 60,000 target, but file sizes and clip lengths change with the character and the animation. A rig made now uses the Mixamo skeleton, Meshy's default: 28 bones in meters with names such as `mixamorig:Hips`, of which the 5 tip bones at the head, hands and toes move no part of the mesh. The stage plays its clips the same way.
+These are measurements of two runs, not guarantees: the triangle count lands near the 60,000 target, but file sizes and clip lengths change with the character and the animation. The rig uses the Mixamo skeleton, Meshy's default: 28 bones in meters with names such as `mixamorig:Hips`, of which the 5 tip bones at the head, hands and toes move no part of the mesh. The stage plays its clips the same way.
 
 ## Parameters worth changing
 

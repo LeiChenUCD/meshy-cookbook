@@ -6,11 +6,11 @@ Turn one character image into a rigged 3D character with an idle, a run and an a
 |---|---|---|
 | ![Armored character concept art](input/concept-art.png) | ![Textured armored character in an A-pose](assets/result.png) | ![The character in the three.js page, standing idle, running to the right and attacking, with a second copy idling behind it](assets/threejs-page.gif) |
 
-The page plays a real result, rendered by three.js: **3.8 MB shrunk to 0.6 MB**, with the idle, run and attack clips in one file. [Preview provenance](assets/SOURCES.md).
+The page plays a real result from a run on October 19, 2026, rendered by three.js: **3.8 MB shrunk to 0.6 MB**, with the idle, run and attack clips in one file. [Preview provenance](assets/SOURCES.md).
 
 ## What you'll make
 
-The armored character comes back as one small file that a browser game can load: rigged, animated with an idle, a run and an attack, and compressed from about 3.8 MB to about 0.6 MB. A web page plays it with three.js, a JavaScript library that draws 3D scenes in the browser. Hold W, A, S, D or an arrow key and the character runs where you steer; press Space and it attacks.
+The armored character comes back as one small file that a browser game can load: rigged, animated with an idle, a run and an attack, and compressed from about 3.7 MB to about 0.6 MB. A web page plays it with three.js, a JavaScript library that draws 3D scenes in the browser. Hold W, A, S, D or an arrow key and the character runs where you steer; press Space and it attacks.
 
 To move, a character needs a rig: a skeleton of joints inside the mesh, the shape made of triangles, each joint moving the part of the mesh around it, plus skin weights, which tell every corner point of the mesh which joints move it and by how much. An animation clip is a short recorded motion of every joint. The file is a GLB, which packages the mesh, its texture, the skeleton and the clips together, and three.js loads it directly.
 
@@ -21,7 +21,7 @@ To get there, you'll:
 1. Give your coding agent the recipe and store your Meshy API key. No credits are spent.
 2. Choose clips the game can steer.
 3. Start the run and approve the credit cost.
-4. Wait about two and a half minutes while Meshy builds, rigs and animates the character.
+4. Wait about two minutes while Meshy builds, rigs and animates the character.
 5. Shrink the file for the web.
 6. Play it in the browser and build the static files.
 
@@ -88,15 +88,15 @@ Paste this prompt. The agent quotes the cost and waits for your approval before 
 Run cookbook 13, the three.js character recipe, with the included armored character and the default actions. Tell me the expected credit cost and wait for my approval before generating. While it runs, tell me when each stage finishes. When everything is done, show me where the files were saved.
 ```
 
-Expect a quote of about 30 credits to build the model, 5 to rig it and 9 for the three clips. Once you approve, the recipe runs three stages back to back and the agent reports progress. The whole run takes about two and a half minutes, so keep the terminal open and read ahead to see what is happening.
+Expect a quote of about 30 credits to build the model, 5 to rig it and 9 for the three clips. Once you approve, the recipe runs three stages back to back and the agent reports progress. The whole run takes about two minutes, so keep the terminal open and read ahead to see what is happening.
 
 ## Step 4: Meshy builds, rigs and animates the character
 
-This stage takes about two and a half minutes and repeats the three stages of the [animated character recipe](../09-image-to-animated-character/), with two settings changed for the web.
+This stage takes about two minutes and repeats the three stages of the [animated character recipe](../09-image-to-animated-character/), with two settings changed for the web.
 
-- **Build the model.** About two minutes. Meshy reads the image and builds a complete mesh from it, including the back and sides the picture does not show. The recipe asks for an A-pose, with the arms angled down and away from the body, so the rigger can find shoulders, elbows and hands. It simplifies the mesh to about 15,000 triangles, the flat polygons a mesh is made of, half of what cookbook 09 uses, because a browser draws every triangle of every model on every frame. It generates only the base color texture, the image that gives the mesh its colors, and skips the PBR maps cookbook 09 asks for, which tell a viewer how the surface reflects light, because every extra image adds to what the browser downloads.
+- **Build the model.** About a minute. Meshy reads the image and builds a complete mesh from it, including the back and sides the picture does not show. The recipe asks for an A-pose, with the arms angled down and away from the body, so the rigger can find shoulders, elbows and hands. It simplifies the mesh to about 15,000 triangles, the flat polygons a mesh is made of, half of what cookbook 09 uses, because a browser draws every triangle of every model on every frame. It generates only the base color texture, the image that gives the mesh its colors, and skips the PBR maps cookbook 09 asks for, which tell a viewer how the surface reflects light, because every extra image adds to what the browser downloads.
 - **Rig it.** About ten seconds. Meshy places the Mixamo skeleton, 28 joints, inside the mesh, computes the skin weights, and scales the character to 1.8 meters tall.
-- **Add the clips.** About ten seconds. Meshy fits each of the three motions onto your character's skeleton, which is called retargeting, and saves them as three named clips in one GLB, in the order you chose.
+- **Add the clips.** About half a minute. Meshy fits each of the three motions onto your character's skeleton, which is called retargeting, and saves them as three named clips in one GLB, in the order you chose.
 
 | The model before rigging, in its A-pose |
 |---|
@@ -106,7 +106,7 @@ As soon as the model is built, the recipe saves this preview as `character-thumb
 
 ## Step 5: Shrink the file for the web
 
-The downloaded `animated-character.glb` is about 3.8 MB. Most of that is the base color texture, a 2,048 × 2,048 pixel JPEG of about 2.4 MB. A browser game downloads every model before the player can start, so this step makes the file about six times smaller without changing the mesh, the skeleton or the clips. It runs on your computer and costs no credits.
+The downloaded `animated-character.glb` is about 3.7 MB. Most of that is the base color texture, a 2,048 × 2,048 pixel JPEG of about 2.4 MB. A browser game downloads every model before the player can start, so this step makes the file about six times smaller without changing the mesh, the skeleton or the clips. It runs on your computer and costs no credits.
 
 ```text
 In examples/13-image-to-threejs-character/web, run npm run optimize on the animated character the recipe downloaded. Tell me the file size before and after, and where the new file was saved.
@@ -114,15 +114,15 @@ In examples/13-image-to-threejs-character/web, run npm run optimize on the anima
 
 The script, `web/optimize.mjs`, does three things:
 
-1. **Shrinks the texture.** It saves the texture as WebP, an image format every current browser opens, at 1,024 × 1,024 pixels. That is a quarter of the pixels, and about 80 KB instead of 2.4 MB.
+1. **Shrinks the texture.** It saves the texture as WebP, an image format every current browser opens, at 1,024 × 1,024 pixels. That is a quarter of the pixels, and about 70 KB instead of 2.4 MB.
 2. **Compresses the mesh and the clips.** It uses meshopt, a compression format for 3D data that three.js decodes as the file loads. It stores the positions, normals and texture coordinates with fewer bits, then packs all the data, keyframes included, so it compresses well.
 3. **Drops what the file doesn't need.** Keyframes that the frames around them already describe, and anything nothing in the scene uses.
 
 | | The download | For the web |
 |---|---|---|
 | File | `animated-character.glb` | `character.glb` |
-| Size | about 3.8 MB | about 0.6 MB |
-| Base color texture | 2,048 px JPEG, about 2.4 MB | 1,024 px WebP, about 80 KB |
+| Size | about 3.7 MB | about 0.6 MB |
+| Base color texture | 2,048 px JPEG, about 2.4 MB | 1,024 px WebP, about 70 KB |
 | Triangles, joints, clips | about 15,500, 28, three | the same |
 
 The new file goes to `web/public/models/character.glb`, where the page loads it. Keep `animated-character.glb` as well: it is the copy to bring into Blender or a game engine.
@@ -150,7 +150,7 @@ Watch the feet while the character runs: they should stay planted on the grid in
 The page does four things a browser game needs to play a Meshy character:
 
 - **It decodes meshopt.** The loader gets the meshopt decoder. Without it, `character.glb` doesn't load.
-- **It moves the character in code.** The run clip is in place, and the page moves the character 2.2 meters per second, the speed at which the clip's feet push back on the ground, so they don't slide.
+- **It moves the character in code.** The run clip is in place, and the page moves the character 2.4 meters per second, the speed at which the clip's feet push back on the ground, so they don't slide.
 - **It copies the character with `SkeletonUtils.clone`.** The second copy needs its own skeleton. A plain copy keeps using the first character's skeleton and can't play clips of its own. Use the same call to place enemies or other players.
 - **It picks clips by position.** The first clip is the idle, the second the run, the third the attack, whatever their names.
 
@@ -195,7 +195,7 @@ Save a copy of your first result before generating another version. Every new ru
 **Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/rigging` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/animations` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+) · the page: JavaScript with three.js 0.186 and Vite 8 (Node 22.12+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts) · [Page](web/main.js) · [Shrink script](web/optimize.mjs)\
-**Last verified run measurements:** October 19, 2026 · [Sample result](sample-result.json)
+**Last verified run measurements:** December 2, 2026 · [Sample result](sample-result.json)
 
 The API side is the three stages of the [animated character recipe](../09-image-to-animated-character/) with 15,000 faces, no PBR maps and an in-place run, chained with `input_task_id` and `rig_task_id`. What this recipe adds runs locally and costs nothing: `web/optimize.mjs` compresses the GLB with glTF Transform, and `web/main.js` plays it with three.js. Meshy is called only while the asset is made. The page loads a static file and holds no API key. The signed URLs in a task's results expire, so a game downloads the file at build time and never links to them.
 
@@ -359,18 +359,18 @@ function play(next) {
 
 ## What you get
 
-These are measurements of the two recorded sample runs, one per language. The Python run's files are pictured above.
+These are measurements of the recorded Python run of December 2, 2026. The pictures above come from an earlier run on October 19, 2026.
 
 | File | Contents |
 |---|---|
-| `animated-character.glb` | 15,456–15,591 triangles, 20,905–24,757 vertices, 24 joints, one 2,048 px JPEG base color texture of 2.2–2.5 MB, three clips, 3.8 MB |
-| `character.glb` | The same mesh, skeleton and clips with a 1,024 px WebP texture of 70–83 KB, meshopt-compressed, 0.59–0.68 MB |
+| `animated-character.glb` | 15,450 triangles, 20,537 vertices, 28 joints, one 2,048 px JPEG base color texture of 2.4 MB, three clips, 3.7 MB |
+| `character.glb` | The same mesh, skeleton and clips with a 1,024 px WebP texture of 70 KB, meshopt-compressed, 0.59 MB |
 | `character-thumbnail.png` | 512 px preview of the model before rigging |
-| `web/dist/` | `index.html`, 654 KB of JavaScript (164 KB gzipped) and the model: 1.24 MB with the Python run's `character.glb` |
+| `web/dist/` | `index.html`, 654 KB of JavaScript (166 KB gzipped) and the model: 1.24 MB in total |
 
-The three clips are named `Idle` (4.0 seconds), `run_fast_10_inplace` (0.8 seconds) and `Attack` (2.8 seconds), in the order of `action_ids`: the names are the library `key` values. In `run_fast_10_inplace` the hips stay within 2.5 cm forward and back and end where they start, so the clip plays in place. The feet move backward at about 2.1 m/s while they touch the ground, which sets `RUN_SPEED` in `web/main.js` to 2.2. The model stage took 105–112 seconds, rigging 10–11 seconds and the animation stage 8 seconds, 137–141 seconds end to end. Compressing took under 2 seconds.
+The three clips are named `Idle` (4.0 seconds), `run_fast_10_inplace` (0.8 seconds) and `Attack` (2.8 seconds), in the order of `action_ids`: the names are the library `key` values. In `run_fast_10_inplace` the hips stay within 3.5 cm forward and back and end 0.3 cm from where they start, so the clip plays in place. The toes move backward at about 2.4 m/s while they touch the ground, which sets `RUN_SPEED` in `web/main.js` to 2.4. The model stage took 55 seconds, rigging 9 seconds and the animation stage 35 seconds, 110 seconds from start to files on disk. Compressing took under a second.
 
-In those runs the GLB's root node, `Armature`, was scaled 0.01, with the bones in centimeters and the mesh in meters, and the skeleton had 24 joints. three.js 0.186 and Blender 5.2 both showed the character 1.8 meters tall, and `Box3.setFromObject` measured it correctly, so the page needs no scale fix. A run with the current code returns the default Mixamo skeleton instead: 28 joints in meters, under an `Armature` node turned a quarter turn about X with no scale, and the character still stands 1.8 meters tall on y = 0, with the three clips in the same order. Blender 5.2 also opens the meshopt-compressed `character.glb`.
+The GLB's root node, `Armature`, is turned a quarter turn about X with no scale and holds the Mixamo skeleton: 28 joints in meters, 27 named `mixamorig:*` and a `headfront` joint in front of the face. Skinned in its bind pose, the character stands 1.80 meters tall on y = 0 and faces +Z, so the page needs no scale fix.
 
 ## Parameters worth changing
 
@@ -384,6 +384,6 @@ In those runs the GLB's root node, `Armature`, was scaled 0.01, with the bones i
 | [`skeleton_template`](https://docs.meshy.ai/en/api/v2/rigging#create-a-rigging-task) (rigging) | omitted (`mixamo`) | The skeleton's bone names and hierarchy. `ue5_mannequin`, `unity_humanoid`, `meshyrig` (Meshy's own) and five others match other tools; animation tasks made from the rig use the same skeleton |
 | [`resize`](https://gltf-transform.dev/modules/functions/functions/textureCompress) in `textureCompress` (`web/optimize.mjs`) | `[1024, 1024]` | `[2048, 2048]` keeps the full texture; `[512, 512]` suits a character that stays small on screen |
 | [`level`](https://gltf-transform.dev/modules/functions/functions/meshopt) in `meshopt` (`web/optimize.mjs`) | `"medium"` | `"high"` also stores normals and rotations in fewer bits for a smaller file |
-| [`RUN_SPEED`](web/main.js) (`web/main.js`) | `2.2` | Meters per second. To run faster without sliding feet, raise it and the run clip's speed together with `run.setEffectiveTimeScale()` |
+| [`RUN_SPEED`](web/main.js) (`web/main.js`) | `2.4` | Meters per second. To run faster without sliding feet, raise it and the run clip's speed together with `run.setEffectiveTimeScale()` |
 
 `ai_model` is omitted, so the model stage uses the API's current default, and `texture_model` picks Meshy 7 for its texture. The rigging and animation endpoints have no model selection.

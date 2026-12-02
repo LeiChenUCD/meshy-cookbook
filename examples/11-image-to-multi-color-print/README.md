@@ -22,13 +22,13 @@ To get there, you'll:
 2. Check that the image shows one object with a few clear colors.
 3. Choose a color style, realistic or cartoon.
 4. Start the run and approve the credit cost.
-5. Wait two to three minutes while Meshy builds the textured model.
+5. Wait about a minute while Meshy builds the textured model.
 6. Wait about 15 seconds while Meshy converts it into a four-color print file.
 7. Open the print file in your slicer.
 
 - **Start with:** One PNG or JPEG image, plus a color style. The sea chest shown above is included.
 - **Receive:** The print file `multi-color-print.3mf`, the textured model `textured-model.glb` and a preview image of the model.
-- **Allow:** about three minutes for generation, plus time for first-time setup.
+- **Allow:** about two minutes for generation, plus time for first-time setup.
 - **Budget:** about 40 Meshy credits for the default example: 30 to build the textured model and 10 to convert it.
 
 These are recorded sample costs and timings, not guarantees. Your generated result will vary. [Check current API pricing](https://docs.meshy.ai/en/api/pricing) before you run it.
@@ -97,11 +97,11 @@ Paste this prompt. The agent quotes the cost and waits for your approval before 
 Run cookbook 11, the multi-color print recipe, with the included sea chest and the default realistic style. Tell me the expected credit cost and wait for my approval before generating. While it runs, tell me when each stage finishes. When everything is done, show me where the files were saved.
 ```
 
-Expect a quote of about 40 credits: 30 to build the textured model and 10 to convert it. Once you approve, the recipe runs both stages back to back and the agent reports progress. The whole run takes about three minutes, so keep the terminal open and read ahead to see what is happening.
+Expect a quote of about 40 credits: 30 to build the textured model and 10 to convert it. Once you approve, the recipe runs both stages back to back and the agent reports progress. The whole run takes about two minutes, so keep the terminal open and read ahead to see what is happening.
 
 ## Step 5: Meshy builds the textured model
 
-This stage takes two to three minutes. Meshy reads the sea chest image and builds a complete mesh from it, including the back and the sides the picture does not show, then generates its base color texture. The recipe leaves out the PBR maps, short for physically based rendering, the extra images that tell a viewer how a surface reflects light, because a printer cannot reproduce reflection and the conversion reads only the base color. Expect about 1.3 million triangles and a file of about 40 MB.
+This stage takes about a minute. Meshy reads the sea chest image and builds a complete mesh from it, including the back and the sides the picture does not show, then generates its base color texture. The recipe leaves out the PBR maps, short for physically based rendering, the extra images that tell a viewer how a surface reflects light, because a printer cannot reproduce reflection and the conversion reads only the base color. Expect about 1.2 million triangles and a file of about 43 MB.
 
 | The textured chest, exactly as it comes back from the first stage |
 |---|
@@ -176,7 +176,7 @@ Save a copy of your first result before generating another version. Changing the
 **Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/print/multi-color` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
-**Last verified run measurements:** September 27, 2026 · [Sample result](sample-result.json)
+**Last verified run measurements:** December 2, 2026 · [Sample result](sample-result.json)
 
 The Multi-Color Print endpoint converts the model of a finished Meshy task, or a GLB or FBX you supply, into a 3MF in which every triangle is assigned one of up to 16 palette colors, in a realistic or a cartoon style. This recipe builds its input with the textured image-to-3d request of the [character recipe](../01-image-to-3d-character/), painted by Meshy 7 (`texture_model: "meshy-7"`) minus the PBR maps, chains the two tasks with `input_task_id`, and downloads the textured GLB as well as the 3MF. The model never leaves Meshy between the stages.
 
@@ -287,26 +287,26 @@ client.download(task["output"]["model_urls"]["3mf"], output / "multi-color-print
 
 ## What you get
 
-These are measurements of the two recorded sample runs, one per language. The Python run's files are pictured above.
+These are measurements of the recorded Python run of December 2, 2026. The pictures above come from an earlier run on September 27, 2026.
 
 | File | Contents |
 |---|---|
-| `textured-model.glb` | 1,253,204–1,366,246 triangles; 666,491–730,725 vertices; one material with one embedded JPEG base color texture; 41.2–44.6 MB; 1.90 m on the longest side |
-| `multi-color-print.3mf` | The same triangles in millimeters, scaled to 75.0 mm tall on a 95.6–95.7 × 78.5–82.2 mm footprint, as a Bambu Studio project with one object, four PLA filaments in the palette colors and a Bambu Lab X1 Carbon profile. 384,370–398,137 of the triangles are subdivided to carry more than one color; 35.3–38.0 MB |
+| `textured-model.glb` | 1,215,662 triangles; 726,331 vertices; one material with one embedded JPEG base color texture; 42.6 MB; 1.90 m on the longest side |
+| `multi-color-print.3mf` | The same triangles in millimeters, scaled to 150.0 mm on the longest side: a 150.0 × 125.4 mm footprint, 114.4 mm tall, as a Bambu Studio project with one object, four PLA filaments in the palette colors and a Bambu Lab X1 Carbon profile. 383,593 of the triangles are subdivided to carry more than one color; 34.8 MB |
 | `textured-model-thumbnail.png` | 512 × 512 preview |
 
-The model stage took 140–161 seconds and the conversion 15–17 seconds; each language's run finished in 170–183 seconds from start to files on disk. The 3MF stores the colors as a per-triangle attribute in Bambu Studio's painting format, not as materials: the palette lives in the project settings as `filament_colour`, and each triangle names the filament it prints with. Every conversion scaled the model to exactly 75 mm tall.
+The model stage took 70 seconds and the conversion 17 seconds, and the run finished in 96 seconds from start to files on disk. The 3MF stores the colors as a per-triangle attribute in Bambu Studio's painting format, not as materials: the palette lives in the project settings as `filament_colour`, and each triangle names the filament it prints with. Both conversions below scaled the model to 150 mm on its longest side.
 
 ## Compare styles
 
-These are sample measurements of two conversions of one textured chest (the Python run's model task, 1,253,204 triangles) on September 27, 2026, at four colors.
+These are sample measurements of two conversions of one textured chest (the Python run's model task, 1,215,662 triangles) on December 2, 2026, at four colors.
 
 | Style | Palette | Triangles with more than one color | Conversion time | File size |
 |---|---|---|---|---|
-| `realistic` | `#413325`, `#231F1B`, `#9A876F`, `#685643` | 384,370, subdivided into 18.6 million colored pieces | 15 s | 35.3 MB |
-| `cartoon` | `#403528`, `#9E8D76`, `#1C1713`, `#6C5C48` | 0 | 31 s | 24.0 MB |
+| `realistic` | `#3D3025`, `#1F1B18`, `#998369`, `#655341` | 383,593, subdivided into 19.3 million colored pieces | 17 s | 34.8 MB |
+| `cartoon` | `#3F3226`, `#A28F76`, `#1B1613`, `#6C5B46` | 0 | 29 s | 23.5 MB |
 
-The two palettes are the same four colors within a few shades, chosen independently by each conversion. In the cartoon file the near-black iron covers 43 percent of the triangles, the dark oak 30 percent, the mid brown 17 percent and the pale tan 9 percent.
+The two palettes are the same four colors within a few shades, chosen independently by each conversion. In the cartoon file the near-black iron covers 43 percent of the triangles, the dark oak 31 percent, the mid brown 18 percent and the pale tan 8 percent.
 
 ## Parameters worth changing
 

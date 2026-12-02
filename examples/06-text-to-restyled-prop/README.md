@@ -101,7 +101,7 @@ This stage takes under a minute. Meshy takes the gray oak it just built, which n
 |---|
 | ![The low-poly oak restyled as an autumn tree](assets/result.png) |
 
-One limit to know: the restyled model keeps the gray oak's size, about 1 meter on its longest side, so set the scale in your 3D tool before placing it in a scene. The recorded runs under [What you get](#what-you-get) came back at 2 meters.
+One limit to know: the restyled model keeps the gray oak's size, about 1 meter on its longest side, so set the scale in your 3D tool before placing it in a scene.
 
 ## Step 6: Compare the two versions and open the texture maps
 
@@ -160,7 +160,7 @@ Save a copy of your first result before generating another version. Changing the
 **Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/retexture` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
-**Last verified run measurements:** September 27, 2026 · [Sample result](sample-result.json)
+**Last verified run measurements:** December 2, 2026 · [Sample result](sample-result.json)
 
 The retexture endpoint generates new textures for a model Meshy already made, from a text prompt, a style image or up to four reference views, with the texture model you name in `texture_model`. This recipe builds its input with the same untextured Smart Topology request as the [low-poly recipe](../02-image-to-low-poly-prop/), chains the two tasks with `input_task_id`, and textures the mesh from a text prompt with PBR maps. The model never leaves Meshy between the stages.
 
@@ -275,15 +275,15 @@ client.download(textures["normal"], output / "normal.png")
 
 ## What you get
 
-These are measurements of the two recorded sample runs, one per language. The Python run's files are pictured above.
+These are measurements of the recorded Python run of December 2, 2026. The pictures above come from an earlier run of the same prompt on September 27, 2026.
 
 | File | Contents |
 |---|---|
-| `restyled-prop.glb` | 1,032–1,072 triangles, the same count as the gray oak; 1,262–1,341 vertices after unwrapping; one material with three embedded JPEG images; 7.3–8.6 MB; 2.0 m on the longest side |
-| `base-color.png`, `metallic.png`, `roughness.png`, `normal.png` | 2048 × 2048 PNGs of 6.0–6.5 MB, 19 KB, 1.6–1.7 MB and 4.6–5.4 MB |
+| `restyled-prop.glb` | 1,088 triangles, the same count as the gray oak; 925 vertices after unwrapping; one material with three embedded images (a JPEG base color, a PNG metallic-roughness map and a PNG normal map); 9.4 MB; 1.0 m on the longest side |
+| `base-color.png`, `metallic.png`, `roughness.png`, `normal.png` | 2048 × 2048 PNGs of 6.1 MB, 20 KB, 1.5 MB and 5.1 MB |
 | `low-poly-prop-thumbnail.png`, `restyled-prop-thumbnail.png` | 512 × 512 previews |
 
-The model stage took about 3 seconds and the retexture stage 42–45 seconds; each language's run finished in 55–57 seconds from start to files on disk. The gray oak comes back 1.0 m on its longest side and the restyled one 2.0 m.
+The model stage took 3 seconds and the retexture stage 31 seconds, and the run finished in 42 seconds from start to files on disk. The gray oak and the restyled oak both come back 1.0 m on their longest side.
 
 ## Parameters worth changing
 

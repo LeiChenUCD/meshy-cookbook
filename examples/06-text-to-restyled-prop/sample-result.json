@@ -2,18 +2,18 @@
   "schema_version": 1,
   "slug": "text-to-restyled-prop",
   "historical_run": {
-    "documented_on": "2026-09-27",
+    "documented_on": "2026-12-02",
     "source": "README.md",
     "credits": 15,
-    "model": "Not reported: neither the image-to-3d nor the retexture task response includes a model field. ai_model was omitted on both stages; the model stage requested model_type smart-topology and the retexture stage followed the API default.",
-    "note": "Two live runs, one per language, on September 27, 2026, started together. Each consumed 5 credits (image-to-3d, Smart Topology, 1,000-face target, untextured) + 10 credits (retexture with text_style_prompt and enable_pbr), read from consumed_credits. Model stage 2.7-2.9 s from creation to finish; retexture 41.7-44.6 s; 55-57 s wall from start to files on disk. A third retexture of the Python run's oak task with enable_original_uv true, made for comparison, took 37.9 s, cost 10 credits and produced the same 1,032-triangle, 1,262-vertex unwrap."
+    "model": "Not reported: the task object's input echoes only the parameters the recipe sent. The model stage sent ai_model meshy-t2 and the retexture stage texture_model meshy-7.",
+    "note": "One live Python run on December 2, 2026, on Meshy API v2 (image-to-3d task 01a2389e-32a3-7531-8561-dbbbacf2ed99, retexture task 01a2389e-4aee-7628-a304-b5da3bee0e35). It consumed 5 credits (image-to-3d, meshy-t2, 1,000-face target, untextured) + 10 credits (retexture with texture_model meshy-7, texture_prompt, uv_mode regenerate and enable_pbr), read from consumed_credits. Model stage 3.3 s from creation to finish; retexture 31.3 s; 42 s wall from start to files on disk. A second retexture of the same oak task with uv_mode preserve (task 01a238a4-9d8b-705c-813f-7de3efac7e0a), made for comparison, cost 10 credits, took 32.3 s and returned the same 1,088 triangles and 925 vertices. The pictured previews come from the September 27, 2026 run of the same prompt."
   },
   "artifact_inspection": {
-    "inspected_on": "2026-09-27",
-    "method": "Local file byte count and SHA-256; GLB JSON accessors and mesh/material/image/skin/animation arrays; primitive attributes and POSITION extents.",
-    "note": "Python run artifacts (pictured). The TypeScript run produced 1,072 triangles, 1,341 vertices and an 8,574,288-byte GLB. Both GLBs carry POSITION, NORMAL and TEXCOORD_0, one material and three embedded images (base color, metallic-roughness, normal), normalized to 2.0 m on the longest side. The separate texture maps are 2048 x 2048 PNGs. Model files are not published by this repository.",
+    "inspected_on": "2026-12-02",
+    "method": "Local file byte count and SHA-256; GLB JSON accessors and mesh/material/image/skin/animation arrays; primitive attributes and POSITION extents; embedded image headers; the gray oak GLB downloaded from the image-to-3d task with a free GET after the run.",
+    "note": "Python run artifact. The gray oak from the image-to-3d task has 1,088 triangles, 552 vertices and POSITION data only, 1.0 m on its longest side. The restyled GLB keeps the 1,088 triangles, adds NORMAL and TEXCOORD_0 for 925 vertices, and carries one material with three embedded 2048 x 2048 images (a JPEG base color, a PNG metallic-roughness map and a PNG normal map), also 1.0 m on its longest side. The four maps under output.texture_urls are 2048 x 2048 PNGs of 6,052,913, 19,628, 1,547,503 and 5,086,359 bytes (base color, metallic, roughness, normal). Model files are not published by this repository.",
     "artifacts": [
-      {"filename": "restyled-prop.glb", "format": "glb", "bytes": 7320072, "sha256": "a4f7d94d95110c54e66302e40ebebbd3bcf551116478234674f1e2c5f588af96", "triangles": 1032, "vertices": 1262, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 0, "animations": 0}
+      {"filename": "restyled-prop.glb", "format": "glb", "bytes": 9393500, "sha256": "8941e3d948152257d5bf946534ee30d18dbc3298e195b1dd67758d70a7ab5e09", "triangles": 1088, "vertices": 925, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 0, "animations": 0}
     ]
   }
 }

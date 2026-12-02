@@ -27,7 +27,7 @@ To get there, you'll:
 3. Choose the screw: 8-32 or M4.
 4. Start the run and approve the credit cost.
 5. Wait about 30 seconds while Meshy builds the mesh.
-6. See the recipe size the knob and cut the thread, on your computer, in about a second.
+6. See the recipe size the knob and cut the thread, on your computer, in under a second.
 7. See Meshy check the knob for printing, at no cost.
 8. Open the knob in your slicer and print a test.
 
@@ -128,7 +128,7 @@ Once you approve, the recipe runs three stages back to back and the agent report
 
 This stage takes about 30 seconds. Meshy reads the image and builds a complete mesh, including the underside of the cap and the back of the stem that the picture doesn't show.
 
-The recipe asks for the mesh only, as an STL. No textures are generated. The mesh comes back gray, and the stage costs 20 credits. Expect about 120,000 triangles.
+The recipe asks for the mesh only, as an STL. No textures are generated. The mesh comes back gray, and the stage costs 20 credits. Expect about 130,000 triangles.
 
 | The untextured knob mesh, exactly as it comes back from Meshy |
 |---|
@@ -140,23 +140,23 @@ You might expect the file to come at the knob's real size. It doesn't. An STL st
 
 ## Step 6: The recipe sizes the knob and cuts the thread
 
-This step runs on your computer, takes about a second and costs nothing. The work is done by Manifold, a free geometry library that cuts and joins 3D shapes. The agent installed it with the rest of the recipe in Step 1.
+This step runs on your computer, takes under a second and costs nothing. The work is done by Manifold, a free geometry library that cuts and joins 3D shapes. The agent installed it with the rest of the recipe in Step 1.
 
 In order, the recipe:
 
 1. **Closes any gaps.** Meshy occasionally leaves a few broken triangles, where an edge is shared by one triangle or by three instead of exactly two. (A mesh without them is called manifold, which is where the library gets its name.) The recipe removes them and fills each gap, so the mesh is watertight: a closed surface with no gaps. A cut needs that, and so does a slicer, to tell inside from outside. The agent reports how many triangles it replaced. Usually there are none.
-2. **Sets the size.** Meshy returns the knob upright, stem down, as in the picture. The recipe scales the whole knob evenly so the cap is exactly 38.00 mm across. It sets the flat end of the stem at height zero, where it will rest on the build plate, and centres the knob on the vertical line the hole will follow. The height follows from the design and varies a little between generations. Expect about 31 to 33 mm for the sunburst knob.
+2. **Sets the size.** Meshy returns the knob upright, stem down, as in the picture. The recipe scales the whole knob evenly so the cap is exactly 38.00 mm across. It sets the flat end of the stem at height zero, where it will rest on the build plate, and centres the knob on the vertical line the hole will follow. The height follows from the design and varies a little between generations. Expect about 32 mm for the sunburst knob.
 3. **Cuts the hole.** It cuts a screw-shaped hole into the stem: the thread you chose, 0.15 mm wider all round and 12 mm deep. At the opening it adds a short, wider step called a counterbore, 5.2 mm across and 1 mm deep, that guides the screw in.
 
 | The finished knob cut through its stem: the thread runs 12 mm up from the base, with the wider counterbore at the opening |
 |---|
 | ![The bottom of the finished knob cut in half, showing the screw thread inside the stem and the counterbore at the opening](assets/thread.png) |
 
-The result is saved as `knob-8-32.stl` or `knob-M4.stl`, in millimetres. Expect a file of about 10 to 11 MB with about 210,000 triangles. Cutting the thread adds about 90,000 triangles.
+The result is saved as `knob-8-32.stl` or `knob-M4.stl`, in millimetres. Expect a file of about 11 MB with about 215,000 triangles for 8-32, or 226,000 for M4. Cutting the thread adds about 90,000 to 100,000 triangles.
 
 ## Step 7: Meshy checks the knob for printing
 
-This step takes about 30 seconds and costs nothing. The recipe sends the knob to Meshy's printability check twice, once without the hole and once with it.
+This step takes about 25 seconds and costs nothing. The recipe sends the knob to Meshy's printability check twice, once without the hole and once with it.
 
 Meshy measures each file at its real size, for a filament printer. It sums up what it finds in one status: healthy, warning or error, or unknown if it can't analyze the file. A warning means small problems, like a few holes or degenerate faces (triangles with almost no area), that a slicer usually repairs when it opens the file.
 
@@ -165,9 +165,9 @@ Meshy measures each file at its real size, for a filament printer. It sums up wh
 | Watertight | The surface is closed, with no gaps | Yes |
 | Holes | Openings in the surface | 0 |
 | Non-manifold edges | Every edge of a mesh should be shared by exactly two triangles. An edge shared by one, or by three, is a spot a slicer cannot interpret | 0 |
-| Thin walls | The share of the surface where the plastic is thinner than 1 mm, the least a filament printer prints reliably | 0% without the hole, and about 4 to 5% with it, all from the thread |
+| Thin walls | The share of the surface where the plastic is thinner than 1 mm, the least a filament printer prints reliably | About 0% without the hole, and about 4% with it, almost all from the thread |
 
-Why check twice? The ridges of a screw thread are only about 0.2 mm wide at their tips. The check counts the thread as thin wall, about 4 to 5% of the surface of a 38 mm knob.
+Why check twice? The ridges of a screw thread are only about 0.2 mm wide at their tips. The check counts the thread as thin wall, about 4% of the surface of the 38 mm sunburst knob.
 
 The check without the hole tells you whether the knob itself has thin spots. The check with the hole confirms that the cut left a closed, printable file.
 
@@ -239,7 +239,7 @@ The prompt archives old output because the recipe keeps its saved run in the out
 **Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/print/analyze` → `GET /openapi/v2/tasks/:id`, twice\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
-**Last verified run measurements:** October 12, 2026 · [Sample result](sample-result.json)
+**Last verified run measurements:** December 2, 2026 · [Sample result](sample-result.json)
 
 Image to 3D builds the mesh, and the recipe's own code does what the API does not: it gives the mesh a real size and cuts a thread to a tenth of a millimetre. The geometry runs on [Manifold](https://github.com/elalish/manifold), a solid-geometry library with the same API in Python (`manifold3d`) and TypeScript (`manifold-3d`), so both entrypoints produce the same knob. The Analyze Printability endpoint then checks the file you will print, uploaded at its real size as a data URI of a GLB, the binary form of glTF, the standard 3D format for the web, and consumes no credits. Live runs need a Meshy plan with API access (Pro, Premium, Ultra, Studio, or Enterprise) and about 20 credits.
 
@@ -360,17 +360,17 @@ report = client.wait(check_id, label="check")["output"]["printability"]
 
 ## What you get
 
-These are measurements of the two recorded sample runs, one per language, on October 12, 2026. The Python run's files are pictured above.
+These are measurements of the recorded Python run of December 2, 2026, and its resume with the M4 screw. The pictures above come from an earlier run on October 12, 2026.
 
 | File | Contents |
 |---|---|
-| `knob-8-32.stl` | One closed solid in millimetres, 38.00 × 38.00 mm across the cap and 31.12–32.73 mm tall, standing on Z = 0; 208,746–211,810 triangles, 10.4–10.6 MB. Measured on horizontal slices, the hole's radius runs from 1.795 mm at the tips of the plastic ridges to 2.232 mm between them, against a modelled 1.804–2.233, with a 0.794 mm pitch, right-handed, 12 mm deep, under a 5.2 × 1.0 mm counterbore, with at least 4.0 mm of plastic around it |
-| `knob-M4.stl` | The same knob with the M4 thread, cut on resume from the same mesh: 220,074–223,138 triangles, 11.0–11.2 MB, radius 1.763–2.148 mm, measured the same way, against 1.771–2.150, 0.700 mm pitch |
-| `model.stl` | Meshy's mesh as delivered: one closed solid, Z-up, about 1,903 units on its longest side; 122,642–125,700 triangles, 6.1–6.3 MB. Neither run needed its gaps closed |
-| `printability-8-32.json`, `printability-M4.json` | Both checks `healthy`, watertight, 0 holes, 0 non-manifold edges, 0 degenerate faces (triangles with almost no area); thin walls 0% without the hole and 4.1–4.3% with either thread |
+| `knob-8-32.stl` | One closed solid in millimetres, 38.00 × 38.00 mm across the cap and 31.55 mm tall, standing on Z = 0; 214,956 triangles, 10.7 MB. Measured on horizontal slices, the hole's radius runs from 1.795 mm at the tips of the plastic ridges to 2.233 mm between them, against a modelled 1.804 to 2.233, with a 0.795 mm pitch, right-handed, 12 mm deep, under a 5.2 × 1.0 mm counterbore. At least 3.9 mm of plastic surrounds the thread, and 2.8 mm the counterbore, where the stem narrows toward its base |
+| `knob-M4.stl` | The same knob with the M4 thread, cut on resume from the same mesh: 226,284 triangles, 11.3 MB, radius 1.763 to 2.150 mm, measured the same way, against 1.771 to 2.150, 0.700 mm pitch, with at least 4.0 mm of plastic around the thread |
+| `model.stl` | Meshy's mesh as delivered: one closed solid, Z-up, 150 units on its longest side; 128,848 triangles, 6.4 MB. No gaps needed closing |
+| `printability-8-32.json`, `printability-M4.json` | All four checks `healthy`, watertight, 0 holes, 0 non-manifold edges, 0 degenerate faces (triangles with almost no area); thin walls 0.02% without the hole and 4.2% with either thread |
 | `model-thumbnail.png` | 512 × 512 side view of the mesh |
 
-The model stage generated in 29–34 seconds, the thread cut took about a second, and each check took 12–13 seconds of processing; each language's run finished in 68–71 seconds from start to files on disk, and a resume with the other screw in 33–35 seconds. Before these runs, the same code was tested offline on 30 other knob meshes that Image to 3D built with Meshy 7.1, the API's default model in October 2026: 11 had one small cluster of broken edges (1–8 edges with only one triangle, 2–16 edges shared by more than two), which `close_gaps` repaired in every case by replacing 5 to 66 triangles. On a 38 mm knob an 8-32 thread alone reads as about 4–5.6% thin walls, depending on the design, and the check reports `error` above 5% of the surface (4.90% was healthy and 5.02% an error), so a finished knob can read as an error while its copy without the hole is healthy.
+The model stage took 27 seconds, the thread cut under a second, and each check 12 to 13 seconds; the run finished in 62 seconds from start to files on disk, and the resume with the M4 screw in 34 seconds.
 
 ## Parameters worth changing
 

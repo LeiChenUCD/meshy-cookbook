@@ -28,9 +28,9 @@ To get there, you'll:
 2. Check the concept art.
 3. See how the prop description is built.
 4. Start the run and approve the credit cost.
-5. Wait about 30 seconds while Meshy generates the prop concept.
-6. Wait about ten seconds while Meshy builds the gray mesh.
-7. Wait under two minutes while Meshy N1 generates the texture.
+5. Wait under a minute while Meshy generates the prop concept.
+6. Wait about 15 seconds while Meshy builds the gray mesh.
+7. Wait about 20 seconds while Meshy N1 generates the texture.
 8. Compare the prop with its concept and decide what to do next.
 
 - **Start with:** One PNG, JPEG or WebP image of your concept art and a one-line description of the prop. The cottage shown above and the signpost description in Step 3 are included.
@@ -113,11 +113,11 @@ Paste this prompt. The agent quotes the cost and waits for your approval before 
 Run cookbook 14, the style-matched prop recipe, with the included cottage concept art and signpost description. Tell me the expected credit cost and wait for my approval before generating. While it runs, tell me when each stage finishes, and show me the prop concept as soon as it is saved. When everything is done, show me where the files were saved.
 ```
 
-Expect a quote of about 27 credits: 12 for the prop concept, 5 for the mesh and 10 for the texture. Once you approve, the recipe runs three stages back to back and the agent reports progress. The whole run takes one to three minutes, so keep the terminal open and read ahead to see what is happening.
+Expect a quote of about 27 credits: 12 for the prop concept, 5 for the mesh and 10 for the texture. Once you approve, the recipe runs three stages back to back and the agent reports progress. The whole run takes about a minute and a half, so keep the terminal open and read ahead to see what is happening.
 
 ## Step 5: Meshy generates the prop concept
 
-This stage takes about 30 seconds. Meshy's image model, GPT Image 2.5 Sunburst, generates a new picture of the prop from your description, with the cottage as its style reference. The recipe saves it as `prop-concept.png` in the output folder as soon as it is ready.
+This stage takes under a minute. Meshy's image model, GPT Image 2.5 Sunburst, generates a new picture of the prop from your description, with the cottage as its style reference. The recipe saves it as `prop-concept.png` in the output folder as soon as it is ready.
 
 | The prop concept, generated in the cottage's style and saved before the mesh is built |
 |---|
@@ -139,7 +139,7 @@ One limit to know: the recipe does not pause here for your approval. If you woul
 
 ## Step 6: Meshy builds the gray mesh
 
-This stage takes about ten seconds. Meshy reads the prop concept, which never leaves Meshy between the stages, and builds the mesh with Smart Topology: it builds the mesh directly at a face count you choose, instead of building a dense mesh and simplifying it afterwards.
+This stage takes about 15 seconds. Meshy reads the prop concept, which never leaves Meshy between the stages, and builds the mesh with Smart Topology: it builds the mesh directly at a face count you choose, instead of building a dense mesh and simplifying it afterwards.
 
 - **5,000 faces.** Faces are the flat triangles a mesh is made of, and the face count is a target, so expect a count a little above or below it. That is enough for the chunky shapes of a stylized prop, and small enough that a browser game can load a whole set of props. A detailed model from Meshy's other image-to-3D recipes has about a million.
 - **No texture yet.** The recipe turns texturing off for this stage, so it costs 5 credits, and leaves the texture to Meshy N1 in the next stage for 10 more. Keeping the texture as its own stage means the same gray mesh can be textured again from another picture, as the comparison in Step 5 shows.
@@ -152,7 +152,7 @@ The recipe does not download this gray mesh, but you can rotate it in the API co
 
 ## Step 7: Meshy N1 generates the texture
 
-This stage takes from about 20 seconds to about two minutes, depending on how busy Meshy is. Meshy N1 takes the gray mesh and the prop concept from Step 5, then:
+This stage takes about 20 seconds, and longer when Meshy is busy. Meshy N1 takes the gray mesh and the prop concept from Step 5, then:
 
 1. **Unwraps the mesh.** It creates the UV layout by cutting the surface into flat pieces and arranging them on one square image. The edges where two pieces meet on the mesh are called UV seams.
 2. **Generates the base color texture from the concept.** N1 treats the concept as the front view of the prop. The colors it sees there land on the matching parts of the mesh, and it fills in the sides and the back to match. The mesh was built from the same picture, so the orange lands on the arrows and the cream on the stone base.
@@ -164,7 +164,7 @@ This stage takes from about 20 seconds to about two minutes, depending on how bu
 
 The soft highlights and shadows you see are part of the base color texture, carried over from the concept. In an unlit or toon-shaded game, the prop looks just like this. Under a game's lights, the lighting adds to the shading already in the texture, so the colors look paler, and nothing on the prop shines like metal.
 
-One limit to know: the textured model keeps the gray mesh's size, about 1 meter tall, so set its scale in your game before placing it. The recorded runs under [What you get](#what-you-get) came back 2 meters tall.
+One limit to know: the textured model keeps the gray mesh's size, about 1 meter on its longest side, so set its scale in your game before placing it.
 
 ## Step 8: Compare it with the concept
 
@@ -191,7 +191,7 @@ Put the concept next to the model and check three things:
 
 What comes next depends on your game:
 
-- **Put it in a browser game.** The [three.js character recipe](../13-image-to-threejs-character/) plays a character in a three.js page and has a step that shrinks a GLB for the web. It takes this prop from about 3 MB to about 0.2 MB. Ask your agent: "Shrink output/prop.glb with the optimize step of cookbook 13, save the result as prop.glb next to the character in that recipe's web/public/models folder without replacing character.glb, and show me the file size before and after."
+- **Put it in a browser game.** The [three.js character recipe](../13-image-to-threejs-character/) plays a character in a three.js page and has a step that shrinks a GLB for the web. It takes this prop from about 3 MB to under 0.2 MB. Ask your agent: "Shrink output/prop.glb with the optimize step of cookbook 13, save the result as prop.glb next to the character in that recipe's web/public/models folder without replacing character.glb, and show me the file size before and after."
 - **Make the rest of the set.** [Try your own idea](#try-your-own-idea) runs the recipe again with the same concept art and a new description. Each prop is a new run of about 27 credits.
 - **Metal that shines.** The [restyle recipe](../06-text-to-restyled-prop/) textures a low-poly mesh with Meshy 7 instead, which adds PBR maps.
 
@@ -225,7 +225,7 @@ To use your own art, attach it to your agent or tell it where the file is, and c
 **Endpoints:** `POST /openapi/v2/image-to-image` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/retexture` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
-**Last verified run measurements:** November 3, 2026 · [Sample result](sample-result.json)
+**Last verified run measurements:** December 2, 2026 · [Sample result](sample-result.json)
 
 Meshy N1 is `texture_model: "meshy-n1"` on the retexture endpoint: a 2K base color texture from reference images only, with no text prompt, no PBR maps and no 4K or 8K. It reads `texture_image_url` as the front view of the model. This recipe gives it the same image the mesh was built from. Image to Image draws the prop in the reference's style, Smart Topology builds an untextured 5,000-face mesh from that task with `input_task_id`, and the retexture call sends the downloaded concept back as a data URI, because retexture takes no image task ID. The [restyle recipe](../06-text-to-restyled-prop/) textures a Smart Topology mesh with Meshy 7 from a text prompt instead.
 
@@ -357,15 +357,15 @@ client.download(texture["output"]["thumbnail_url"], output / "prop-thumbnail.png
 
 ## What you get
 
-These are measurements of the two recorded sample runs, one per language. The Python run's files are pictured above.
+These are measurements of the recorded Python run of December 2, 2026. The pictures above come from earlier runs on November 3, 2026.
 
 | File | Contents |
 |---|---|
-| `prop.glb` | 4,905–5,072 triangles for the 5,000 target, the gray mesh's count unchanged; 4,765–4,795 vertices after unwrapping; one material with one embedded 2,048 × 2,048 PNG base color texture, `metallicFactor` 0 and `roughnessFactor` 1; 2.5–2.7 MB; 2.0 m tall |
-| `prop-concept.png` | 1,024 × 1,024 PNG, about 0.75 MB |
+| `prop.glb` | 5,045 triangles for the 5,000 target, one fewer than the gray mesh's 5,046; 3,777 vertices after unwrapping; one material with one embedded 2,048 × 2,048 PNG base color texture, `metallicFactor` 0 and `roughnessFactor` 1; 2.8 MB; 0.95 m tall |
+| `prop-concept.png` | 1,024 × 1,024 PNG, about 0.58 MB |
 | `prop-thumbnail.png` | 512 × 512 preview of the textured prop on a transparent background |
 
-The concept stage took 30 seconds, the mesh stage 8–11 seconds and the Meshy N1 texture stage 99–111 seconds, 144–160 seconds from start to files on disk. Three more Python runs the same day, the well, the buoy and the rowboat pictured under What you'll make, finished the texture stage in 17–20 seconds and the whole run in 69–79 seconds, so most of the variation is the N1 stage under load. Those three cost 27 credits each and came back with 4,946–5,051 triangles and 2.9–3.3 MB GLBs. The comparison in Step 5 sent the signpost run's mesh task back to retexture with the cottage picture as the style image in place of the concept: 10 credits, 17 seconds, the same 4,905 triangles. The gray mesh has `POSITION` data only and stands 0.95 m tall; N1 adds normals and UVs and scales the model to 2.0 m. The optimize step of the [three.js character recipe](../13-image-to-threejs-character/) (a 1,024 px WebP texture and meshopt compression) took each `prop.glb` to 0.20 MB with every triangle kept.
+The concept stage took 50 seconds, the mesh stage 14 seconds and the Meshy N1 texture stage 18 seconds, 92 seconds from start to files on disk. Three more Python runs the same day, with the descriptions of the well, the buoy and the rowboat pictured under What you'll make, took 79 to 97 seconds, with the concept stage at 32 to 54 seconds and N1 at 18 to 22 seconds. Those three cost 27 credits each and came back with 4,781 to 5,076 triangles and 2.8 to 3.2 MB GLBs, each 0.95 m on its longest side. The comparison in Step 5, run again on this run's mesh task with the cottage picture as the style image in place of the concept, cost 10 credits and took 19 seconds, with the same 5,045 triangles. The gray mesh has `POSITION` data only and stands 0.95 m tall; N1 adds normals and UVs and keeps the size. The optimize step of the [three.js character recipe](../13-image-to-threejs-character/) (a 1,024 px WebP texture and meshopt compression) took each `prop.glb` to 0.14 to 0.18 MB with every triangle kept.
 
 ## Ways to extend it
 
