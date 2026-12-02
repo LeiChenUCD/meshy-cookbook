@@ -128,8 +128,8 @@ export async function run(image?: string, style?: string, resume = false, output
   const task = await client.wait(printId, "print");
   await client.download(task.output.model_urls["3mf"]!, join(output, "multi-color-print.3mf"));
   const credits = model !== undefined
-    ? `${model.consumed_credits + task.consumed_credits} credits total`
-    : `${task.consumed_credits} print credits; model stage excluded`;
+    ? `${Meshy.credits(model, task)} credits total`
+    : `${Meshy.credits(task)} print credits; model stage excluded`;
   console.log(`Done: ${join(output, "multi-color-print.3mf")}  (${credits})`);
 }
 

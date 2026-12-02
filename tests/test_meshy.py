@@ -163,6 +163,11 @@ class ClientTests(unittest.TestCase):
         for endpoint in ("text-to-3d", "image-to-3d", "multi-image-to-3d", "text-to-image", "rigging", "retexture", "remesh", "print/analyze"):
             self.assertEqual(Meshy.url(endpoint), f"https://api.meshy.ai/openapi/v2/{endpoint}")
 
+    def test_credits_sum_and_a_null_charge_reads_unknown(self):
+        self.assertEqual(Meshy.credits({"consumed_credits": 30}, {"consumed_credits": 5}), "35")
+        self.assertEqual(Meshy.credits({"consumed_credits": 0}), "0")
+        self.assertEqual(Meshy.credits({"consumed_credits": 30}, {"consumed_credits": None}), "unknown")
+
     def test_create_returns_the_task_id_and_get_reads_the_tasks_route(self):
         created = MagicMock(status_code=202, ok=True, headers={"Retry-After": "5"})
         created.json.return_value = {"id": "task-id", "type": "image-to-3d", "status": "PENDING", "output": None}

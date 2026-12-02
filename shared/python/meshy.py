@@ -77,6 +77,12 @@ class Meshy:
         self.poll_seconds: float = POLL_SECONDS  # updated from Retry-After on each poll
 
     @staticmethod
+    def credits(*tasks: dict) -> str:
+        """The credits the tasks consumed, summed, or "unknown" when a task's `consumed_credits` is null."""
+        charges = [task["consumed_credits"] for task in tasks]
+        return "unknown" if None in charges else str(sum(charges))
+
+    @staticmethod
     def url(endpoint: str) -> str:
         """The endpoint's URL under /openapi/v2, such as `image-to-3d` or `print/analyze`."""
         return f"{BASE_URL}/{endpoint}"

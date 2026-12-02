@@ -266,7 +266,7 @@ def run(screw: str | None = None, image: str | None = None, resume: bool = False
             flush=True,
         )
     (output / f"printability-{state['screw']}.json").write_text(json.dumps(reports, indent=2) + "\n")
-    credits = f"{model['consumed_credits']} credits total" if created else "model stage excluded; the thread and the checks are free"
+    credits = f"{Meshy.credits(model)} credits total" if created else "model stage excluded; the thread and the checks are free"
     print(f"Done: {knob_file}  ({credits})")
 
 

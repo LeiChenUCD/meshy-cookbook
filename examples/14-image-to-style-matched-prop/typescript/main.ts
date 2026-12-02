@@ -151,10 +151,10 @@ export async function run(description?: string, reference?: string, resume = fal
   await client.download(texture.output.model_urls.glb, join(output, "prop.glb"));
   await client.download(texture.output.thumbnail_url, join(output, "prop-thumbnail.png"));
   const credits = concept !== undefined && mesh !== undefined
-    ? `${concept.consumed_credits + mesh.consumed_credits + texture.consumed_credits} credits total`
+    ? `${Meshy.credits(concept, mesh, texture)} credits total`
     : mesh !== undefined
-      ? `${mesh.consumed_credits + texture.consumed_credits} credits for mesh and texture; concept stage excluded`
-      : `${texture.consumed_credits} texture credits; concept and mesh stages excluded`;
+      ? `${Meshy.credits(mesh, texture)} credits for mesh and texture; concept stage excluded`
+      : `${Meshy.credits(texture)} texture credits; concept and mesh stages excluded`;
   console.log(`Done: ${join(output, "prop.glb")}  (${credits})`);
 }
 

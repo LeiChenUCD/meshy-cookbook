@@ -25,4 +25,4 @@ task_id = client.create(
 task = client.wait(task_id)
 client.download(task["output"]["model_urls"]["glb"], OUTPUT / "character.glb")
 client.download(task["output"]["thumbnail_url"], OUTPUT / "character-thumbnail.png")
-print(f"Done: {OUTPUT / 'character.glb'}  ({task['consumed_credits']} credits)")
+print(f"Done: {OUTPUT / 'character.glb'}  ({Meshy.credits(task)} credits)")

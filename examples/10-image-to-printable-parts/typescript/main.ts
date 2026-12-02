@@ -127,8 +127,8 @@ export async function run(image?: string, resume = false, output = OUTPUT, clien
   await client.download(task.output.model_urls.glb, join(output, "printable-parts.glb"));
   await client.download(task.output.thumbnail_url, join(output, "printable-parts-thumbnail.png"));
   const credits = model !== undefined
-    ? `${model.consumed_credits + task.consumed_credits} credits total`
-    : `${task.consumed_credits} split credits; model stage excluded`;
+    ? `${Meshy.credits(model, task)} credits total`
+    : `${Meshy.credits(task)} split credits; model stage excluded`;
   console.log(`Done: ${join(output, "printable-parts.3mf")}  (${task.output.part_count} parts, ${credits})`);
 }
 

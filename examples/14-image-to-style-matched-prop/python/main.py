@@ -171,11 +171,11 @@ def run(
     client.download(texture["output"]["model_urls"]["glb"], output / "prop.glb")
     client.download(texture["output"]["thumbnail_url"], output / "prop-thumbnail.png")
     if concept is not None:
-        credits = f"{concept['consumed_credits'] + mesh['consumed_credits'] + texture['consumed_credits']} credits total"
+        credits = f"{Meshy.credits(concept, mesh, texture)} credits total"
     elif mesh is not None:
-        credits = f"{mesh['consumed_credits'] + texture['consumed_credits']} credits for mesh and texture; concept stage excluded"
+        credits = f"{Meshy.credits(mesh, texture)} credits for mesh and texture; concept stage excluded"
     else:
-        credits = f"{texture['consumed_credits']} texture credits; concept and mesh stages excluded"
+        credits = f"{Meshy.credits(texture)} texture credits; concept and mesh stages excluded"
     print(f"Done: {output / 'prop.glb'}  ({credits})")
 
 

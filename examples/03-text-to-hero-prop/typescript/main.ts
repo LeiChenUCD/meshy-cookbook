@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Meshy, MeshyAPIError } from "../../../shared/typescript/meshy.js";
+import { Meshy, MeshyAPIError, type FinishedTask } from "../../../shared/typescript/meshy.js";
 
 const DIRECTORY = import.meta.dirname;
 const SAMPLE =
@@ -101,12 +101,11 @@ export async function run(prompt?: string, resume = false, output = OUTPUT, clie
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  let conceptCredits: number | undefined;
+  let concept: FinishedTask | undefined;
   let taskId = state.model_task_id;
   if (taskId === null) {
-    const concept = await client.wait(conceptId);
+    concept = await client.wait(conceptId);
     await client.download(concept.output.image_urls[0], join(output, "hero-prop-concept.png"));
-    conceptCredits = concept.consumed_credits;
     taskId = await createStage(checkpoint, state, "model", () => client.create("image-to-3d", {
       ai_model: "meshy-7.1",
       input_task_id: conceptId,
@@ -124,9 +123,9 @@ export async function run(prompt?: string, resume = false, output = OUTPUT, clie
   const task = await client.wait(taskId);
   await client.download(task.output.model_urls.glb, join(output, "hero-prop.glb"));
   await client.download(task.output.thumbnail_url, join(output, "hero-prop-thumbnail.png"));
-  const credits = conceptCredits !== undefined
-    ? `${conceptCredits + task.consumed_credits} credits total`
-    : `${task.consumed_credits} model credits; concept stage excluded`;
+  const credits = concept !== undefined
+    ? `${Meshy.credits(concept, task)} credits total`
+    : `${Meshy.credits(task)} model credits; concept stage excluded`;
   console.log(`Done: ${join(output, "hero-prop.glb")}  (${credits})`);
 }
 

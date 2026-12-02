@@ -147,10 +147,10 @@ export async function run(actions?: number[], image?: string, resume = false, ou
   const result = animation.output as AnimationOutput;
   await client.download(result.animation_glb_url, join(output, "animated-character.glb"));
   const credits = model !== undefined && rig !== undefined
-    ? `${model.consumed_credits + rig.consumed_credits + animation.consumed_credits} credits total`
+    ? `${Meshy.credits(model, rig, animation)} credits total`
     : rig !== undefined
-      ? `${rig.consumed_credits + animation.consumed_credits} credits for rig and animation; model stage excluded`
-      : `${animation.consumed_credits} animation credits; model and rig stages excluded`;
+      ? `${Meshy.credits(rig, animation)} credits for rig and animation; model stage excluded`
+      : `${Meshy.credits(animation)} animation credits; model and rig stages excluded`;
   console.log(`Done: ${join(output, "animated-character.glb")}  (${credits})`);
 }
 

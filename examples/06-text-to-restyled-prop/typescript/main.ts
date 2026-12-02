@@ -134,8 +134,8 @@ export async function run(prompt?: string, image?: string, resume = false, outpu
   await client.download(textures.roughness!, join(output, "roughness.png"));
   await client.download(textures.normal!, join(output, "normal.png"));
   const credits = model !== undefined
-    ? `${model.consumed_credits + task.consumed_credits} credits total`
-    : `${task.consumed_credits} retexture credits; model stage excluded`;
+    ? `${Meshy.credits(model, task)} credits total`
+    : `${Meshy.credits(task)} retexture credits; model stage excluded`;
   console.log(`Done: ${join(output, "restyled-prop.glb")}  (${credits})`);
 }
 

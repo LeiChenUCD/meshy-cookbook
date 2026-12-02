@@ -128,8 +128,8 @@ export async function run(image?: string, polycount?: number, resume = false, ou
   await client.download(task.output.model_urls.fbx!, join(output, "simplified-prop.fbx"));
   await client.download(task.output.thumbnail_url, join(output, "simplified-prop-thumbnail.png"));
   const credits = model !== undefined
-    ? `${model.consumed_credits + task.consumed_credits} credits total`
-    : `${task.consumed_credits} remesh credits; model stage excluded`;
+    ? `${Meshy.credits(model, task)} credits total`
+    : `${Meshy.credits(task)} remesh credits; model stage excluded`;
   console.log(`Done: ${join(output, "simplified-prop.glb")}  (${credits})`);
 }
 

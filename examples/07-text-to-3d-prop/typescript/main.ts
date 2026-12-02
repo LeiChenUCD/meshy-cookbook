@@ -122,8 +122,8 @@ export async function run(prompt?: string, resume = false, output = OUTPUT, clie
   await client.download(task.output.model_urls.glb, join(output, "textured-prop.glb"));
   await client.download(task.output.thumbnail_url, join(output, "textured-prop-thumbnail.png"));
   const credits = mesh !== undefined
-    ? `${mesh.consumed_credits + task.consumed_credits} credits total`
-    : `${task.consumed_credits} texture credits; mesh stage excluded`;
+    ? `${Meshy.credits(mesh, task)} credits total`
+    : `${Meshy.credits(task)} texture credits; mesh stage excluded`;
   console.log(`Done: ${join(output, "textured-prop.glb")}  (${credits})`);
 }
 
