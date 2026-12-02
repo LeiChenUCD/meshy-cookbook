@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Meshy, MeshyAPIError, type AnimationResult, type Task } from "../../../shared/typescript/meshy.js";
+import { Meshy, MeshyAPIError, type AnimationOutput, type FinishedTask } from "../../../shared/typescript/meshy.js";
 
 const DIRECTORY = import.meta.dirname;
 const SAMPLE = join(DIRECTORY, "../input/concept-art.png");
@@ -110,6 +110,7 @@ export async function run(actions?: number[], image?: string, resume = false, ou
       should_remesh: true,
       target_polycount: 30000,
       should_texture: true,
+      texture_model: "meshy-7",
       enable_pbr: true,
       target_formats: ["glb"],
     }));
@@ -117,11 +118,11 @@ export async function run(actions?: number[], image?: string, resume = false, ou
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  let model: Task | undefined;
+  let model: FinishedTask | undefined;
   let rigId = state.rig_task_id;
   if (rigId === null) {
-    model = await client.wait("image-to-3d", modelId, "model");
-    await client.download(model.thumbnail_url, join(output, "character-thumbnail.png"));
+    model = await client.wait(modelId, "model");
+    await client.download(model.output.thumbnail_url, join(output, "character-thumbnail.png"));
     rigId = await createStage(checkpoint, state, "rig", () => client.create("rigging", {
       input_task_id: modelId,
       height_meters: 1.8,
@@ -130,10 +131,10 @@ export async function run(actions?: number[], image?: string, resume = false, ou
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  let rig: Task | undefined;
+  let rig: FinishedTask | undefined;
   let animationId = state.animation_task_id;
   if (animationId === null) {
-    rig = await client.wait("rigging", rigId, "rig");
+    rig = await client.wait(rigId, "rig");
     animationId = await createStage(checkpoint, state, "animation", () => client.create("animations", {
       rig_task_id: rigId,
       action_ids: state.actions,
@@ -142,8 +143,8 @@ export async function run(actions?: number[], image?: string, resume = false, ou
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  const animation = await client.wait("animations", animationId, "animation");
-  const result = animation.result as AnimationResult;
+  const animation = await client.wait(animationId, "animation");
+  const result = animation.output as AnimationOutput;
   await client.download(result.animation_glb_url, join(output, "animated-character.glb"));
   await client.download(result.animation_fbx_url, join(output, "animated-character.fbx"));
   const credits = model !== undefined && rig !== undefined

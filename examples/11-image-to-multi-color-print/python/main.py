@@ -101,6 +101,7 @@ def run(image: str | None = None, style: str | None = None, resume: bool = False
                 {
                     "image_url": image_url,
                     "should_texture": True,
+                    "texture_model": "meshy-7",
                     "enable_pbr": False,
                     "target_formats": ["glb"],
                 },
@@ -110,9 +111,9 @@ def run(image: str | None = None, style: str | None = None, resume: bool = False
     model = None
     print_id = state["print_task_id"]
     if print_id is None:
-        model = client.wait("image-to-3d", model_id, label="model")
-        client.download(model["model_urls"]["glb"], output / "textured-model.glb")
-        client.download(model["thumbnail_url"], output / "textured-model-thumbnail.png")
+        model = client.wait(model_id, label="model")
+        client.download(model["output"]["model_urls"]["glb"], output / "textured-model.glb")
+        client.download(model["output"]["thumbnail_url"], output / "textured-model-thumbnail.png")
         with creating(checkpoint, state, "print"):
             print_id = client.create(
                 "print/multi-color",
@@ -124,8 +125,8 @@ def run(image: str | None = None, style: str | None = None, resume: bool = False
             )
         state.update(print_task_id=print_id, creating=None)
         save_state(checkpoint, state)
-    task = client.wait("print/multi-color", print_id, label="print")
-    client.download(task["model_urls"]["3mf"], output / "multi-color-print.3mf")
+    task = client.wait(print_id, label="print")
+    client.download(task["output"]["model_urls"]["3mf"], output / "multi-color-print.3mf")
     credits = (
         f"{model['consumed_credits'] + task['consumed_credits']} credits total"
         if model is not None

@@ -12,10 +12,11 @@ const client = new Meshy(); // reads MESHY_API_KEY from .env
 const taskId = await client.create("image-to-3d", {
   image_url: await Meshy.dataUri(INPUT),
   should_texture: true,
+  texture_model: "meshy-7",
   enable_pbr: true,
   target_formats: ["glb"],
 });
-const task = await client.wait("image-to-3d", taskId);
-await client.download(task.model_urls.glb, join(OUTPUT, "character.glb"));
-await client.download(task.thumbnail_url, join(OUTPUT, "character-thumbnail.png"));
+const task = await client.wait(taskId);
+await client.download(task.output.model_urls.glb, join(OUTPUT, "character.glb"));
+await client.download(task.output.thumbnail_url, join(OUTPUT, "character-thumbnail.png"));
 console.log(`Done: ${join(OUTPUT, "character.glb")}  (${task.consumed_credits} credits)`);

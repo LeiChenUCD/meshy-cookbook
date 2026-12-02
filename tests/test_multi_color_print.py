@@ -16,17 +16,17 @@ spec = importlib.util.spec_from_file_location("multicolor", ROOT / "examples/11-
 recipe = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recipe)
 
-MODEL_PAYLOAD = {"should_texture": True, "enable_pbr": False, "target_formats": ["glb"]}
+MODEL_PAYLOAD = {"should_texture": True, "texture_model": "meshy-7", "enable_pbr": False, "target_formats": ["glb"]}
 PRINT_PAYLOAD = {"input_task_id": "model-id", "max_colors": 4, "style": "realistic"}
 
 
-def task(endpoint, task_id):
-    if endpoint == "print/multi-color":
-        return {"id": task_id, "status": "SUCCEEDED", "progress": 100, "consumed_credits": 10,
-                "model_urls": {"3mf": "https://example.invalid/print.3mf?signature=private"}}
-    return {"id": task_id, "status": "SUCCEEDED", "progress": 100, "consumed_credits": 30,
-            "model_urls": {"glb": "https://example.invalid/model.glb?signature=private"},
-            "thumbnail_url": "https://example.invalid/preview"}
+def task(task_id, label=""):
+    if task_id == "print-id":
+        return {"id": task_id, "type": "print-multi-color", "status": "SUCCEEDED", "progress": 100, "consumed_credits": 10,
+                "task_error": None, "output": {"model_urls": {"3mf": "https://example.invalid/print.3mf?signature=private"}}}
+    return {"id": task_id, "type": "image-to-3d", "status": "SUCCEEDED", "progress": 100, "consumed_credits": 30, "task_error": None,
+            "output": {"model_urls": {"glb": "https://example.invalid/model.glb?signature=private"},
+                       "thumbnail_url": "https://example.invalid/preview"}}
 
 
 class MultiColorPrintTests(unittest.TestCase):
@@ -36,7 +36,7 @@ class MultiColorPrintTests(unittest.TestCase):
         self.output = Path(self.directory.name)
         self.client = MagicMock()
         self.client.create.side_effect = ["model-id", "print-id"]
-        self.client.wait.side_effect = lambda endpoint, task_id, label="": task(endpoint, task_id)
+        self.client.wait.side_effect = task
 
     def state(self, model="model-id", print_task="print-id", **changes):
         state = {"version": 1, "image": str(recipe.SAMPLE_IMAGE), "style": "realistic", "model_task_id": model, "print_task_id": print_task, "creating": None}
@@ -75,7 +75,7 @@ class MultiColorPrintTests(unittest.TestCase):
         with patch("builtins.print") as print_output:
             recipe.run(resume=True, output=self.output, client=self.client)
         self.client.create.assert_not_called()
-        self.client.wait.assert_called_once_with("print/multi-color", "print-id", label="print")
+        self.client.wait.assert_called_once_with("print-id", label="print")
         self.assertIn("10 print credits; model stage excluded", print_output.call_args.args[0])
 
     def test_resume_model_creates_only_print(self):

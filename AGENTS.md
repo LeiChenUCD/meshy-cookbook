@@ -11,7 +11,7 @@ selected language's `main` file, and the shared client it imports.
 | One to four product photos, front first → GLB and USDZ | `examples/04-photos-to-product-model` |
 | One humanoid character image → rigged GLB/FBX with walk and run clips | `examples/05-image-to-rigged-character` |
 | A style prompt → the low-poly oak restyled as a textured GLB with PBR maps | `examples/06-text-to-restyled-prop` |
-| Description → untextured preview mesh → textured GLB, with the text-to-3d endpoint | `examples/07-text-to-3d-prop` |
+| Description → untextured mesh → textured GLB, with Text to 3D, then Retexture | `examples/07-text-to-3d-prop` |
 | One image → dense textured model → simplified quad mesh at a face budget, as GLB and FBX | `examples/08-image-to-simplified-prop` |
 | One humanoid character image → rigged character with idle, jump and attack clips in one file, as GLB and FBX | `examples/09-image-to-animated-character` |
 | One image → untextured mesh, a free printability check, then parts laid out on the build plate as 3MF and GLB | `examples/10-image-to-printable-parts` |

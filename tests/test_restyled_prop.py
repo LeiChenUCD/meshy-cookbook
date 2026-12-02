@@ -17,23 +17,26 @@ restyled = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(restyled)
 
 MODEL_PAYLOAD = {
-    "model_type": "smart-topology", "ai_model": "meshy-t2", "target_polycount": 1000,
+    "ai_model": "meshy-t2", "target_polycount": 1000,
     "should_texture": False, "target_formats": ["glb"],
 }
 RETEXTURE_PAYLOAD = {
-    "input_task_id": "model-id", "ai_model": "meshy-7", "text_style_prompt": restyled.SAMPLE_PROMPT,
-    "enable_original_uv": False, "enable_pbr": True, "target_formats": ["glb"],
+    "input_task_id": "model-id", "texture_model": "meshy-7", "texture_prompt": restyled.SAMPLE_PROMPT,
+    "uv_mode": "regenerate", "enable_pbr": True, "target_formats": ["glb"],
 }
 TEXTURE_FILES = ["base-color.png", "metallic.png", "roughness.png", "normal.png"]
 
 
-def task(endpoint, task_id):
-    base = {"id": task_id, "status": "SUCCEEDED", "progress": 100, "consumed_credits": 10 if endpoint == "retexture" else 5,
-            "model_urls": {"glb": "https://example.invalid/model.glb?signature=private"}, "thumbnail_url": "https://example.invalid/preview"}
-    if endpoint == "retexture":
-        base["texture_urls"] = [{"base_color": "https://example.invalid/base", "metallic": "https://example.invalid/metallic",
-                                 "roughness": "https://example.invalid/roughness", "normal": "https://example.invalid/normal"}]
-    return base
+def task(task_id, label=""):
+    retexture = task_id == "retexture-id"
+    output = {"model_urls": {"glb": "https://example.invalid/model.glb?signature=private"}, "thumbnail_url": "https://example.invalid/preview",
+              "texture_urls": []}
+    if retexture:
+        output["texture_urls"] = [{"base_color": "https://example.invalid/base", "metallic": "https://example.invalid/metallic",
+                                   "roughness": "https://example.invalid/roughness", "normal": "https://example.invalid/normal",
+                                   "metallic_roughness": None, "emission": None}]
+    return {"id": task_id, "type": "retexture" if retexture else "image-to-3d", "status": "SUCCEEDED", "progress": 100,
+            "consumed_credits": 10 if retexture else 5, "task_error": None, "output": output}
 
 
 class RestyledPropTests(unittest.TestCase):
@@ -43,7 +46,7 @@ class RestyledPropTests(unittest.TestCase):
         self.output = Path(self.directory.name)
         self.client = MagicMock()
         self.client.create.side_effect = ["model-id", "retexture-id"]
-        self.client.wait.side_effect = lambda endpoint, task_id, label="": task(endpoint, task_id)
+        self.client.wait.side_effect = task
 
     def state(self, model="model-id", retexture="retexture-id", **changes):
         state = {"version": 1, "prompt": restyled.SAMPLE_PROMPT, "image": str(restyled.SAMPLE_IMAGE),
@@ -74,7 +77,7 @@ class RestyledPropTests(unittest.TestCase):
             restyled.run("Blue stone", str(image), output=self.output, client=self.client)
         (model_call, retexture_call) = self.client.create.call_args_list
         self.assertTrue(model_call.args[1]["image_url"].startswith("data:image/png;base64,"))
-        self.assertEqual(retexture_call.args[1]["text_style_prompt"], "Blue stone")
+        self.assertEqual(retexture_call.args[1]["texture_prompt"], "Blue stone")
         state = json.loads((self.output / "run.json").read_text())
         self.assertEqual((state["prompt"], state["image"]), ("Blue stone", str(image)))
 
@@ -83,7 +86,7 @@ class RestyledPropTests(unittest.TestCase):
         with patch("builtins.print") as print_output:
             restyled.run(resume=True, output=self.output, client=self.client)
         self.client.create.assert_not_called()
-        self.client.wait.assert_called_once_with("retexture", "retexture-id", label="retexture")
+        self.client.wait.assert_called_once_with("retexture-id", label="retexture")
         self.assertIn("10 retexture credits; model stage excluded", print_output.call_args.args[0])
 
     def test_resume_model_creates_only_retexture(self):

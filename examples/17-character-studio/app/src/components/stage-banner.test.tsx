@@ -53,7 +53,7 @@ test("a failed rig keeps the last model on stage and names the error", () => {
         stage: "failed",
         progress: 0,
         textured: true,
-        modelUrl: "/api/meshy/asset/refine/tex?file=model",
+        modelUrl: "/api/meshy/asset/texture/tex?file=model",
         error: "Rigging failed",
         clips: [],
       },

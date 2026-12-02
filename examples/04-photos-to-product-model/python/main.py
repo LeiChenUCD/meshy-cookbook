@@ -25,6 +25,7 @@ task_id = client.create(
         "image_urls": image_urls,
         "geometry_resolution": "2k",
         "should_texture": True,
+        "texture_model": "meshy-7",
         "enable_pbr": True,
         "texture_resolution": "4k",
         "auto_size": True,
@@ -33,9 +34,9 @@ task_id = client.create(
         "target_formats": ["glb", "usdz"],
     },
 )
-task = client.wait("multi-image-to-3d", task_id)
-client.download(task["model_urls"]["glb"], OUTPUT / "armchair.glb")
-client.download(task["model_urls"]["usdz"], OUTPUT / "armchair.usdz")
-for view, url in (task.get("thumbnail_urls") or {}).items():
+task = client.wait(task_id)
+client.download(task["output"]["model_urls"]["glb"], OUTPUT / "armchair.glb")
+client.download(task["output"]["model_urls"]["usdz"], OUTPUT / "armchair.usdz")
+for view, url in (task["output"].get("thumbnail_urls") or {}).items():
     client.download(url, OUTPUT / f"armchair-{view}.png")
 print(f"Done: {OUTPUT / 'armchair.glb'}  ({task['consumed_credits']} credits)")

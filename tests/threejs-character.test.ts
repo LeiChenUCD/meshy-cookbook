@@ -4,33 +4,34 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, test } from "node:test";
-import { MeshyAPIError, type Task } from "../shared/typescript/meshy.js";
+import { MeshyAPIError, type FinishedTask } from "../shared/typescript/meshy.js";
 import { run } from "../examples/13-image-to-threejs-character/typescript/main.js";
 
 const blockNetwork: typeof fetch = async () => { throw new Error("Unexpected HTTP request in offline test"); };
 globalThis.fetch = blockNetwork;
 afterEach(() => { globalThis.fetch = blockNetwork; });
 
-const MODEL_PAYLOAD = { pose_mode: "a-pose", should_remesh: true, target_polycount: 15000, should_texture: true, enable_pbr: false, target_formats: ["glb"] };
+const MODEL_PAYLOAD = { pose_mode: "a-pose", should_remesh: true, target_polycount: 15000, should_texture: true, texture_model: "meshy-7", enable_pbr: false, target_formats: ["glb"] };
 const RIG_PAYLOAD = { input_task_id: "model-id", height_meters: 1.8 };
 const ANIMATION_PAYLOAD = { rig_task_id: "rig-id", action_ids: [0, 657, 4] };
-const CREDITS: Record<string, number> = { "image-to-3d": 30, rigging: 5, animations: 9 };
+const TYPES: Record<string, [string, number]> = { "model-id": ["image-to-3d", 30], "rig-id": ["rig", 5], "animation-id": ["animate", 9] };
 const IDS: Record<string, string> = { "image-to-3d": "model-id", rigging: "rig-id", animations: "animation-id" };
 
-function task(endpoint: string, id: string): Task {
-  const base = { id, status: "SUCCEEDED" as const, progress: 100, image_urls: [], consumed_credits: CREDITS[endpoint],
-    model_urls: { glb: "https://example.invalid/model" }, thumbnail_url: "https://example.invalid/preview" };
-  if (endpoint === "rigging") {
-    return { ...base, result: {
+function task(id: string): FinishedTask {
+  const [type, credits] = TYPES[id];
+  const base = { id, type, status: "SUCCEEDED" as const, progress: 100, consumed_credits: credits, task_error: null };
+  const output = { image_urls: [], model_urls: { glb: "https://example.invalid/model" }, thumbnail_url: "https://example.invalid/preview" };
+  if (type === "rig") {
+    return { ...base, output: { ...output,
       rigged_character_glb_url: "https://example.invalid/rig.glb?signature=private",
       rigged_character_fbx_url: "https://example.invalid/rig.fbx",
       basic_animations: { walking_glb_url: "https://example.invalid/walk.glb", running_glb_url: "https://example.invalid/run.glb" },
     } };
   }
-  if (endpoint === "animations") {
-    return { ...base, result: { animation_glb_url: "https://example.invalid/clips.glb?signature=private", animation_fbx_url: "https://example.invalid/clips.fbx" } };
+  if (type === "animate") {
+    return { ...base, output: { ...output, animation_glb_url: "https://example.invalid/clips.glb?signature=private", animation_fbx_url: "https://example.invalid/clips.fbx" } };
   }
-  return base;
+  return { ...base, output };
 }
 
 function fakeClient() {
@@ -43,7 +44,7 @@ function fakeClient() {
       created.push({ endpoint, payload });
       return IDS[endpoint];
     },
-    async wait(endpoint: string, id: string, _label?: string) { waited.push(id); return task(endpoint, id); },
+    async wait(id: string, _label?: string) { waited.push(id); return task(id); },
     async download(_url: string, dest: string) { downloaded.push(basename(dest)); return dest; },
   };
 }

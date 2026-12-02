@@ -1,4 +1,4 @@
-type TaskKind = "preview" | "refine" | "rig" | "animate" | "motion"
+type TaskKind = "mesh" | "texture" | "rig" | "animate" | "motion"
 
 type TaskStatus =
   "PENDING" | "IN_PROGRESS" | "SUCCEEDED" | "FAILED" | "CANCELED"
@@ -28,8 +28,8 @@ interface LibraryAnimation {
 }
 
 type CreateTaskInput =
-  | { kind: "preview"; prompt: string }
-  | { kind: "refine"; previewTaskId: string }
+  | { kind: "mesh"; prompt: string }
+  | { kind: "texture"; meshTaskId: string; prompt: string }
   | { kind: "rig"; inputTaskId: string }
   | { kind: "animate"; rigTaskId: string; actionId: string; name: string }
   | { kind: "animate"; rigTaskId: string; motionTaskId: string; name: string }

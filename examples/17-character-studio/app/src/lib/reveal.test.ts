@@ -53,39 +53,39 @@ test("live stage changes pick the cinematic beat, resumes skip it", () => {
   )
 })
 
-test("dissolve keeps the gray preview under the textured mesh", () => {
+test("dissolve keeps the gray mesh under the textured model", () => {
   const next = character({
     stage: "rig",
     textured: true,
-    previewUrl: "/preview.glb",
-    modelUrl: "/refine.glb",
+    meshUrl: "/mesh.glb",
+    modelUrl: "/texture.glb",
   })
   expect(layers("dissolve", next)).toMatchObject({
-    grayUrl: "/preview.glb",
-    colorUrl: "/refine.glb",
+    grayUrl: "/mesh.glb",
+    colorUrl: "/texture.glb",
     wipe: true,
     playClip: false,
   })
   expect(layers("bones", next)).toMatchObject({
-    colorUrl: "/refine.glb",
+    colorUrl: "/texture.glb",
     bones: true,
     playClip: false,
   })
   expect(layers("ready", next)).toMatchObject({
-    colorUrl: "/refine.glb",
+    colorUrl: "/texture.glb",
     playClip: true,
     bones: false,
   })
 })
 
-test("scan uses the preview mesh even before textures exist", () => {
+test("scan uses the gray mesh even before textures exist", () => {
   const next = character({
     stage: "texture",
-    modelUrl: "/preview.glb",
-    previewUrl: "/preview.glb",
+    modelUrl: "/mesh.glb",
+    meshUrl: "/mesh.glb",
   })
   expect(layers("scan", next)).toMatchObject({
-    grayUrl: "/preview.glb",
+    grayUrl: "/mesh.glb",
     scan: true,
   })
   expect(layers("scan", next).colorUrl).toBeUndefined()
@@ -107,7 +107,7 @@ test("a live stage change starts the beat; advance settles it", () => {
     value: character({
       stage: "texture",
       modelUrl: "/p",
-      previewUrl: "/p",
+      meshUrl: "/p",
     }),
   })
   expect(result.current.phase).toBe("scan")
@@ -123,7 +123,7 @@ test("hydrated characters skip intros", () => {
         stage: "rig",
         textured: true,
         modelUrl: "/r",
-        previewUrl: "/p",
+        meshUrl: "/p",
       }),
     ),
   )

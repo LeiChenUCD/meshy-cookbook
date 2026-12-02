@@ -1,4 +1,4 @@
-"""Turn a description into a textured GLB: a text-to-3d preview mesh, then a refine pass for textures."""
+"""Turn a description into a textured GLB: a text-to-3d mesh, then a retexture task that paints it."""
 
 import argparse
 import json
@@ -53,18 +53,18 @@ def creating(path: Path, state: dict, stage: str):
 
 def load_state(path: Path, prompt: str | None) -> dict:
     state = json.loads(path.read_text())
-    keys = {"version", "prompt", "preview_task_id", "refine_task_id", "creating"}
-    if not isinstance(state, dict) or set(state) != keys or type(state["version"]) is not int or state["version"] != 1:
-        raise ValueError("Invalid run.json schema; expected a version 1 checkpoint")
+    keys = {"version", "prompt", "mesh_task_id", "texture_task_id", "creating"}
+    if not isinstance(state, dict) or set(state) != keys or type(state["version"]) is not int or state["version"] != 2:
+        raise ValueError("Invalid run.json schema; expected a version 2 checkpoint")
     if not isinstance(state["prompt"], str) or not state["prompt"].strip():
         raise ValueError("Invalid prompt in run.json")
-    for key in ("preview_task_id", "refine_task_id"):
+    for key in ("mesh_task_id", "texture_task_id"):
         value = state[key]
         if value is not None and (not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", value)):
             raise ValueError(f"Invalid {key} in run.json")
-    if state["refine_task_id"] and not state["preview_task_id"]:
-        raise ValueError("run.json has a refine task without a preview task")
-    if state["creating"] not in (None, "preview", "refine"):
+    if state["texture_task_id"] and not state["mesh_task_id"]:
+        raise ValueError("run.json has a texture task without a mesh task")
+    if state["creating"] not in (None, "mesh", "texture"):
         raise ValueError("Invalid creating marker in run.json")
     if prompt is not None and prompt != state["prompt"]:
         raise ValueError("Prompt differs from run.json; resume with its original prompt")
@@ -88,47 +88,48 @@ def run(prompt: str | None = None, resume: bool = False, output: Path = OUTPUT, 
     else:
         if checkpoint.exists():
             raise ValueError("output/run.json already exists. Use --resume, or archive/remove output to start a new paid run.")
-        state = {"version": 1, "prompt": prompt or SAMPLE_PROMPT, "preview_task_id": None, "refine_task_id": None, "creating": None}
+        state = {"version": 2, "prompt": prompt or SAMPLE_PROMPT, "mesh_task_id": None, "texture_task_id": None, "creating": None}
     client = client if client is not None else Meshy()  # reads MESHY_API_KEY from .env
 
-    preview_id = state["preview_task_id"]
-    if preview_id is None:
-        with creating(checkpoint, state, "preview"):
-            preview_id = client.create(
+    mesh_id = state["mesh_task_id"]
+    if mesh_id is None:
+        with creating(checkpoint, state, "mesh"):
+            mesh_id = client.create(
                 "text-to-3d",
                 {
-                    "mode": "preview",
                     "prompt": state["prompt"],
+                    "should_texture": False,
                     "should_remesh": False,
                     "target_formats": ["glb"],
                 },
             )
-        state.update(preview_task_id=preview_id, creating=None)
+        state.update(mesh_task_id=mesh_id, creating=None)
         save_state(checkpoint, state)
-    preview = None
-    refine_id = state["refine_task_id"]
-    if refine_id is None:
-        preview = client.wait("text-to-3d", preview_id, label="preview")
-        client.download(preview["thumbnail_url"], output / "preview-thumbnail.png")
-        with creating(checkpoint, state, "refine"):
-            refine_id = client.create(
-                "text-to-3d",
+    mesh = None
+    texture_id = state["texture_task_id"]
+    if texture_id is None:
+        mesh = client.wait(mesh_id, label="mesh")
+        client.download(mesh["output"]["thumbnail_url"], output / "mesh-thumbnail.png")
+        with creating(checkpoint, state, "texture"):
+            texture_id = client.create(
+                "retexture",
                 {
-                    "mode": "refine",
-                    "preview_task_id": preview_id,
+                    "input_task_id": mesh_id,
+                    "texture_model": "meshy-7",
+                    "texture_prompt": state["prompt"],
                     "enable_pbr": True,
                     "target_formats": ["glb"],
                 },
             )
-        state.update(refine_task_id=refine_id, creating=None)
+        state.update(texture_task_id=texture_id, creating=None)
         save_state(checkpoint, state)
-    task = client.wait("text-to-3d", refine_id, label="refine")
-    client.download(task["model_urls"]["glb"], output / "textured-prop.glb")
-    client.download(task["thumbnail_url"], output / "textured-prop-thumbnail.png")
+    task = client.wait(texture_id, label="texture")
+    client.download(task["output"]["model_urls"]["glb"], output / "textured-prop.glb")
+    client.download(task["output"]["thumbnail_url"], output / "textured-prop-thumbnail.png")
     credits = (
-        f"{preview['consumed_credits'] + task['consumed_credits']} credits total"
-        if preview is not None
-        else f"{task['consumed_credits']} refine credits; preview stage excluded"
+        f"{mesh['consumed_credits'] + task['consumed_credits']} credits total"
+        if mesh is not None
+        else f"{task['consumed_credits']} texture credits; mesh stage excluded"
     )
     print(f"Done: {output / 'textured-prop.glb'}  ({credits})")
 

@@ -63,10 +63,10 @@ async function finishTask(
 function currentTaskId(character: Character, kind: TaskKind) {
   if (character.task?.kind === kind) return character.task.id
   switch (kind) {
-    case "preview":
-      return character.previewTaskId
-    case "refine":
-      return character.refineTaskId
+    case "mesh":
+      return character.meshTaskId
+    case "texture":
+      return character.textureTaskId
     case "rig":
       return character.rigTaskId
     case "animate":
@@ -119,9 +119,9 @@ async function generateCharacter(prompt: string, resumeId?: string) {
       expired: false,
       error: undefined,
       modelUrl: undefined,
-      previewUrl: undefined,
-      previewTaskId: undefined,
-      refineTaskId: undefined,
+      meshUrl: undefined,
+      meshTaskId: undefined,
+      textureTaskId: undefined,
       rigTaskId: undefined,
       idleTaskId: undefined,
       task: undefined,
@@ -134,20 +134,20 @@ async function generateCharacter(prompt: string, resumeId?: string) {
     if (!character) throw new Error("Character was removed")
 
     if (character.stage === "mesh") {
-      const preview = await finishTask(
-        { kind: "preview", prompt: character.prompt },
-        currentTaskId(character, "preview"),
+      const mesh = await finishTask(
+        { kind: "mesh", prompt: character.prompt },
+        currentTaskId(character, "mesh"),
         (progress) => update({ progress }),
         (taskId) =>
           update({
-            previewTaskId: taskId,
-            task: { kind: "preview", id: taskId },
+            meshTaskId: taskId,
+            task: { kind: "mesh", id: taskId },
           }),
       )
       update({
-        previewTaskId: preview.id,
-        modelUrl: preview.modelUrl,
-        previewUrl: preview.modelUrl,
+        meshTaskId: mesh.id,
+        modelUrl: mesh.modelUrl,
+        meshUrl: mesh.modelUrl,
         stage: "texture",
         progress: 0,
         task: undefined,
@@ -157,24 +157,28 @@ async function generateCharacter(prompt: string, resumeId?: string) {
     character = characterById(id)
     if (!character) throw new Error("Character was removed")
     if (character.stage === "texture") {
-      if (!character.previewTaskId) {
+      if (!character.meshTaskId) {
         throw new Error(
-          "The preview task is missing; generate this character again.",
+          "The mesh task is missing; generate this character again.",
         )
       }
-      const refine = await finishTask(
-        { kind: "refine", previewTaskId: character.previewTaskId },
-        currentTaskId(character, "refine"),
+      const texture = await finishTask(
+        {
+          kind: "texture",
+          meshTaskId: character.meshTaskId,
+          prompt: character.prompt,
+        },
+        currentTaskId(character, "texture"),
         (progress) => update({ progress }),
         (taskId) =>
           update({
-            refineTaskId: taskId,
-            task: { kind: "refine", id: taskId },
+            textureTaskId: taskId,
+            task: { kind: "texture", id: taskId },
           }),
       )
       update({
-        refineTaskId: refine.id,
-        modelUrl: refine.modelUrl,
+        textureTaskId: texture.id,
+        modelUrl: texture.modelUrl,
         textured: true,
         stage: "rig",
         progress: 0,
@@ -185,13 +189,13 @@ async function generateCharacter(prompt: string, resumeId?: string) {
     character = characterById(id)
     if (!character) throw new Error("Character was removed")
     if (character.stage === "rig") {
-      if (!character.refineTaskId) {
+      if (!character.textureTaskId) {
         throw new Error(
           "The texture task is missing; generate this character again.",
         )
       }
       const rig = await finishTask(
-        { kind: "rig", inputTaskId: character.refineTaskId },
+        { kind: "rig", inputTaskId: character.textureTaskId },
         currentTaskId(character, "rig"),
         (progress) => update({ progress }),
         (taskId) =>

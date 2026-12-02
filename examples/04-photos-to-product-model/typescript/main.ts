@@ -19,6 +19,7 @@ const taskId = await client.create("multi-image-to-3d", {
   image_urls: imageUrls,
   geometry_resolution: "2k",
   should_texture: true,
+  texture_model: "meshy-7",
   enable_pbr: true,
   texture_resolution: "4k",
   auto_size: true,
@@ -26,10 +27,10 @@ const taskId = await client.create("multi-image-to-3d", {
   multi_view_thumbnails: true,
   target_formats: ["glb", "usdz"],
 });
-const task = await client.wait("multi-image-to-3d", taskId);
-await client.download(task.model_urls.glb, join(OUTPUT, "armchair.glb"));
-await client.download(task.model_urls.usdz!, join(OUTPUT, "armchair.usdz"));
-for (const [view, url] of Object.entries(task.thumbnail_urls ?? {})) {
+const task = await client.wait(taskId);
+await client.download(task.output.model_urls.glb, join(OUTPUT, "armchair.glb"));
+await client.download(task.output.model_urls.usdz!, join(OUTPUT, "armchair.usdz"));
+for (const [view, url] of Object.entries(task.output.thumbnail_urls ?? {})) {
   await client.download(url, join(OUTPUT, `armchair-${view}.png`));
 }
 console.log(`Done: ${join(OUTPUT, "armchair.glb")}  (${task.consumed_credits} credits)`);

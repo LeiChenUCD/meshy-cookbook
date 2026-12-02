@@ -139,12 +139,12 @@ Save a copy of your first result before generating another version. Changing the
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/multi-image-to-3d` → `GET /openapi/v1/multi-image-to-3d/:id`\
+**Endpoints:** `POST /openapi/v2/multi-image-to-3d` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
 **Last verified run measurements:** September 21, 2026 · [Sample result](sample-result.json)
 
-`multi-image-to-3d` uses the first image as the front view and additional images to guide the other sides. This recipe requests textured GLB and USDZ files, estimated scale, a floor origin, and four preview views.
+`multi-image-to-3d` uses the first image as the front view and additional images to guide the other sides. This recipe requests textured GLB and USDZ files, estimated scale, a floor origin, and four preview views. The shared client sends every request to `/openapi/v2` and reads every task from `GET /openapi/v2/tasks/:id`, with the results under `output`.
 
 ## Run it
 
@@ -181,7 +181,7 @@ Each run overwrites the files in `output/`. Stopping a run does not cancel the t
 
 ## How it works
 
-1. **Encode the three photos and create the task.** `Meshy.data_uri` reads each JPEG in `PHOTOS` into a base64 data URI, and `client.create` POSTs them as one `image_urls` list to `/openapi/v1/multi-image-to-3d` with Ultra 2K geometry, 4K textures, estimated scale and both output formats.
+1. **Encode the three photos and create the task.** `Meshy.data_uri` reads each JPEG in `PHOTOS` into a base64 data URI, and `client.create` POSTs them as one `image_urls` list to `/openapi/v2/multi-image-to-3d` with Ultra 2K geometry, 4K Meshy 7 textures, estimated scale and both output formats.
 
 ```python
 image_urls = [Meshy.data_uri(p) for p in PHOTOS]
@@ -191,6 +191,7 @@ task_id = client.create(
         "image_urls": image_urls,
         "geometry_resolution": "2k",
         "should_texture": True,
+        "texture_model": "meshy-7",
         "enable_pbr": True,
         "texture_resolution": "4k",
         "auto_size": True,
@@ -203,20 +204,20 @@ task_id = client.create(
 
    Put the front view first; the remaining views can be in any order.
 
-2. **Poll until the task finishes.** `client.wait` GETs `/openapi/v1/multi-image-to-3d/:id` until the task succeeds or reports an error.
+2. **Poll until the task finishes.** `client.wait` GETs `/openapi/v2/tasks/:id` until the task succeeds or reports an error.
 
 ```python
-task = client.wait("multi-image-to-3d", task_id)
+task = client.wait(task_id)
 ```
 
-   On `FAILED` or `CANCELED`, the client raises an error with `task_error.message`. After 30 minutes it raises `MeshyTimeoutError`; use the task ID to check progress before retrying.
+   On `FAILED` or `CANCELED`, the client raises an error with `task_error.message`. After 60 minutes it raises `MeshyTimeoutError`; use the task ID to check progress before retrying.
 
-3. **Download the GLB, the USDZ and the four renders.** `client.download` streams `model_urls.glb` and `model_urls.usdz` to `output/`, then each entry of `thumbnail_urls`. The renders are best effort: a view Meshy could not render is left out, and the model files are saved either way.
+3. **Download the GLB, the USDZ and the four renders.** `client.download` streams `output.model_urls.glb` and `output.model_urls.usdz` to `output/`, then each entry of `output.thumbnail_urls`. The renders are best effort: a view Meshy could not render is left out, and the model files are saved either way.
 
 ```python
-client.download(task["model_urls"]["glb"], OUTPUT / "armchair.glb")
-client.download(task["model_urls"]["usdz"], OUTPUT / "armchair.usdz")
-for view, url in (task.get("thumbnail_urls") or {}).items():
+client.download(task["output"]["model_urls"]["glb"], OUTPUT / "armchair.glb")
+client.download(task["output"]["model_urls"]["usdz"], OUTPUT / "armchair.usdz")
+for view, url in (task["output"].get("thumbnail_urls") or {}).items():
     client.download(url, OUTPUT / f"armchair-{view}.png")
 ```
 
@@ -226,14 +227,15 @@ for view, url in (task.get("thumbnail_urls") or {}).items():
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`image_urls`](https://docs.meshy.ai/en/api/multi-image-to-3d#create-a-multi-image-to-3d-task) | three data URIs, front first | The first image is the primary view on Meshy 7.1; the others fill in the back and sides. One photo works, four is the maximum |
-| [`geometry_resolution`](https://docs.meshy.ai/en/api/multi-image-to-3d#create-a-multi-image-to-3d-task) | `"2k"` | Uses Ultra 2K geometry for an estimated 5 extra credits. Requires Meshy 7.1; 4K geometry is not supported for multi-image input. |
-| [`should_texture`](https://docs.meshy.ai/en/api/multi-image-to-3d#create-a-multi-image-to-3d-task) | `true` | You want a textured model, not a gray mesh. Set `false` for geometry only, which drops the task to 25 credits with Ultra |
-| [`enable_pbr`](https://docs.meshy.ai/en/api/multi-image-to-3d#create-a-multi-image-to-3d-task) | `true` | Adds metallic, roughness and normal maps that model-viewer and three.js render without extra setup. Needs `should_texture: true` |
-| [`texture_resolution`](https://docs.meshy.ai/en/api/multi-image-to-3d#create-a-multi-image-to-3d-task) | `"4k"` | 4096 × 4096 base color and normal maps instead of the 2048 default, at the same credit cost. `"8k"` costs 5 more |
-| [`auto_size`](https://docs.meshy.ai/en/api/multi-image-to-3d#create-a-multi-image-to-3d-task) | `true` | Estimates real-world dimensions. Check against actual measurements before using in AR. |
-| [`origin_at`](https://docs.meshy.ai/en/api/multi-image-to-3d#create-a-multi-image-to-3d-task) | `"bottom"` | Puts the origin under the model so it sits on the floor in a viewer. Use `"center"` for things that hang or float |
-| [`multi_view_thumbnails`](https://docs.meshy.ai/en/api/multi-image-to-3d#create-a-multi-image-to-3d-task) | `true` | Returns front, right, back, and left preview images. |
-| [`target_formats`](https://docs.meshy.ai/en/api/multi-image-to-3d#create-a-multi-image-to-3d-task) | `["glb", "usdz"]` | GLB for the web viewer, USDZ for AR Quick Look on iOS; every format is a conversion step after generation. Add `"fbx"` for a game engine |
+| [`image_urls`](https://docs.meshy.ai/en/api/v2/multi-image-to-3d#create-a-multi-image-to-3d-task) | three data URIs, front first | The first image is the primary view on Meshy 7.1; the others fill in the back and sides. One photo works, four is the maximum |
+| [`geometry_resolution`](https://docs.meshy.ai/en/api/v2/multi-image-to-3d#create-a-multi-image-to-3d-task) | `"2k"` | Uses Ultra 2K geometry for an estimated 5 extra credits. Requires Meshy 7.1; 4K geometry is not supported for multi-image input. |
+| [`should_texture`](https://docs.meshy.ai/en/api/v2/multi-image-to-3d#create-a-multi-image-to-3d-task) | `true` | You want a textured model, not a gray mesh. Set `false` for geometry only, which drops the task to 25 credits with Ultra |
+| [`texture_model`](https://docs.meshy.ai/en/api/v2/multi-image-to-3d#create-a-multi-image-to-3d-task) | `"meshy-7"` | Required for a textured model. Meshy 7 reads every photo and paints PBR maps at up to 8K, which a product page needs. `"meshy-n1"` paints 2K base color only. The price is the same for each |
+| [`enable_pbr`](https://docs.meshy.ai/en/api/v2/multi-image-to-3d#create-a-multi-image-to-3d-task) | `true` | Adds metallic, roughness and normal maps that model-viewer and three.js render without extra setup. Needs `should_texture: true` |
+| [`texture_resolution`](https://docs.meshy.ai/en/api/v2/multi-image-to-3d#create-a-multi-image-to-3d-task) | `"4k"` | 4096 × 4096 base color and normal maps instead of the 2048 default, at the same credit cost. `"8k"` costs 5 more. Both need `texture_model: "meshy-7"` |
+| [`auto_size`](https://docs.meshy.ai/en/api/v2/multi-image-to-3d#create-a-multi-image-to-3d-task) | `true` | Estimates real-world dimensions. Check against actual measurements before using in AR. |
+| [`origin_at`](https://docs.meshy.ai/en/api/v2/multi-image-to-3d#create-a-multi-image-to-3d-task) | `"bottom"` | Puts the origin under the model so it sits on the floor in a viewer. Use `"center"` for things that hang or float |
+| [`multi_view_thumbnails`](https://docs.meshy.ai/en/api/v2/multi-image-to-3d#create-a-multi-image-to-3d-task) | `true` | Returns front, right, back, and left preview images. |
+| [`target_formats`](https://docs.meshy.ai/en/api/v2/multi-image-to-3d#create-a-multi-image-to-3d-task) | `["glb", "usdz"]` | GLB for the web viewer, USDZ for AR Quick Look on iOS; every format is a conversion step after generation. Add `"fbx"` for a game engine |
 
-`ai_model` is omitted, so the standard 3D task uses the API’s current default. See the sample record above for the model used in the recorded runs.
+`ai_model` is omitted, so the 3D task uses the API’s current default, Meshy 7.1. See the sample record above for the model used in the recorded runs.

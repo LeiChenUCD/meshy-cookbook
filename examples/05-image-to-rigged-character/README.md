@@ -87,7 +87,7 @@ This stage takes about two to three minutes. Meshy reads the image and builds a 
 Two settings make this model different from a plain character model, and both exist for the rigger's sake:
 
 - **The pose.** The recipe asks for an A-pose, with the arms angled down and away from the body. Separated limbs give the rigger a clear place to put shoulders, elbows and hands.
-- **The detail level.** The recipe asks Meshy to simplify the mesh to about 30,000 triangles. The rigger refuses meshes over 300,000 triangles, and the same image without simplification came back from the [character recipe](../01-image-to-3d-character/) at about a million. A lighter model is also what games and web viewers want.
+- **The detail level.** The recipe asks Meshy to simplify the mesh to about 30,000 triangles. The rigger refuses meshes over 380,000 triangles, and the same image without simplification came back from the [character recipe](../01-image-to-3d-character/) at about a million. A lighter model is also what games and web viewers want.
 
 | The model before rigging, in its A-pose |
 |---|
@@ -99,7 +99,7 @@ As soon as this stage finishes, the recipe saves this preview as `character-thum
 
 This stage takes under a minute. Meshy takes the model it just built and:
 
-1. **Places a skeleton inside it.** The rig has 24 joints in a standard humanoid layout: hips and spine, neck and head, and on each side a shoulder, upper arm, forearm, hand, upper leg, lower leg, foot and toe.
+1. **Places a skeleton inside it.** The rig uses the Mixamo skeleton, a standard humanoid layout: hips and spine, neck and head, and on each side a shoulder, upper arm, forearm, hand, upper leg, lower leg, foot and toe. End joints at the top of the head, the hands and the toes mark where the body ends and move no part of the mesh, for 28 joints in all.
 2. **Attaches the mesh to the joints.** Every vertex of the mesh, meaning each corner point of its triangles, is told which joints move it and by how much. These are the skin weights, and they are what make the armor bend at the elbow instead of tearing apart.
 3. **Sets the size.** The recipe tells Meshy the character is 1.8 meters tall, so the model comes out at real-world scale and stands as tall as a person when it lands in a game engine.
 4. **Applies two animations.** Meshy returns the rigged model in two file formats, plus copies with a walking loop and a running loop already applied.
@@ -108,7 +108,7 @@ This stage takes under a minute. Meshy takes the model it just built and:
 |---|
 | ![Front view of the 24-joint skeleton inside the character's mesh](assets/skeleton.svg) |
 
-The three GLB files keep every texture from Step 4: the base color texture and the PBR maps. One limit to know: `rigged-character.fbx` keeps only the base color texture, so in Unity or Unreal the armor loses some of its metal shine.
+The three GLB files keep every texture from Step 4: the base color texture and the PBR maps. `rigged-character.fbx` embeds the same maps, with the metallic and roughness maps as separate images.
 
 ## Step 6: Watch it walk
 
@@ -119,7 +119,7 @@ When the agent reports that everything is done, the output folder inside the rec
 | `walking.glb` | The character with the walking loop applied. Start here. |
 | `running.glb` | The character with the running loop applied. |
 | `rigged-character.glb` | The character with its skeleton, standing still, ready for animations of your own. |
-| `rigged-character.fbx` | The same mesh and skeleton with only the base color texture, in the format Unity and Unreal prefer. |
+| `rigged-character.fbx` | The same mesh, skeleton and textures, in the format Unity and Unreal prefer. |
 | `character-thumbnail.png` | The preview from Step 4, before rigging. |
 
 You don't need to install anything to take a first look. Open the [API console logs](https://www.meshy.ai/api-console/logs) in your Meshy account: every generation made with your key is listed there, and you can rotate and inspect the rigged model in the browser. To watch the walk on your own computer, open Blender and choose **File → Import → glTF 2.0**, then pick `walking.glb`. Press the space bar to play. Or ask your agent:
@@ -134,7 +134,7 @@ Watch the elbows, knees and shoulders as the character walks. Joints should bend
 |---|
 | ![Side view of the skeleton at six moments of the walking loop](assets/walk-cycle.svg) |
 
-Using Unity or Unreal? Import `rigged-character.fbx` and mark its skeleton as humanoid in the engine's rig settings. The joints use standard names such as `Hips`, `Spine` and `Head`, so the engine can map them automatically and play its own animations on your character. If you also want the walking and running clips as FBX, ask your agent to add their downloads; [What you get](#what-you-get) explains where they come from. For more clips, such as an idle, a jump and an attack in one file, continue with the [animated character recipe](../09-image-to-animated-character/).
+Using Unity or Unreal? Import `rigged-character.fbx` and mark its skeleton as humanoid in the engine's rig settings. The joints use the Mixamo names, such as `mixamorig:Hips`, `mixamorig:Spine` and `mixamorig:Head`, so the engine can map them automatically and play its own animations on your character. To get a skeleton built for your engine instead, such as the Unreal Engine 5 Mannequin, set `skeleton_template`; [Parameters worth changing](#parameters-worth-changing) lists the options. If you also want the walking and running clips as FBX, ask your agent to add their downloads; [What you get](#what-you-get) explains where they come from. For more clips, such as an idle, a jump and an attack in one file, continue with the [animated character recipe](../09-image-to-animated-character/).
 
 ## Try your own idea
 
@@ -156,7 +156,7 @@ Save a copy of your first result before generating another version. Changing the
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`, then `POST /openapi/v1/rigging` → `GET /openapi/v1/rigging/:id`\
+**Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/rigging` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
 **Last verified run measurements:** October 19, 2026 · [Sample result](sample-result.json)
@@ -211,7 +211,7 @@ If execution stops while a create request is in flight, the checkpoint may conta
 
 The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each stage and skip creation when resuming a saved task.
 
-1. **Build a model the rigger can use.** `client.create` POSTs the image to `/openapi/v1/image-to-3d` in an A-pose, remeshed to about 30,000 triangles, with textures.
+1. **Build a model the rigger can use.** `client.create` POSTs the image to `/openapi/v2/image-to-3d` in an A-pose, remeshed to about 30,000 triangles, with textures from Meshy 7.
 
 ```python
 model_id = client.create(
@@ -222,22 +222,23 @@ model_id = client.create(
         "should_remesh": True,
         "target_polycount": 30000,
         "should_texture": True,
+        "texture_model": "meshy-7",
         "enable_pbr": True,
         "target_formats": ["glb"],
     },
 )
 ```
 
-   Rigging rejects models over 300,000 faces. The same image without remeshing gave cookbook 01 about a million triangles, so `should_remesh` is not optional here.
+   Rigging rejects models over 380,000 triangles. The same image without remeshing gave cookbook 01 about a million triangles, so `should_remesh` is not optional here.
 
-2. **Wait for the model and save its preview.** `client.wait` GETs `/openapi/v1/image-to-3d/:id` until the model is ready.
+2. **Wait for the model and save its preview.** `client.wait` GETs `/openapi/v2/tasks/:id` until the model is ready. Every task's results are under `output`.
 
 ```python
-model = client.wait("image-to-3d", model_id, label="model")
-client.download(model["thumbnail_url"], output / "character-thumbnail.png")
+model = client.wait(model_id, label="model")
+client.download(model["output"]["thumbnail_url"], output / "character-thumbnail.png")
 ```
 
-3. **Rig the model.** `client.create` POSTs to `/openapi/v1/rigging` with `input_task_id` pointing at the model task, so the model never leaves Meshy.
+3. **Rig the model.** `client.create` POSTs to `/openapi/v2/rigging` with `input_task_id` pointing at the model task, so the model never leaves Meshy.
 
 ```python
 rig_id = client.create(
@@ -251,18 +252,18 @@ rig_id = client.create(
 
    `height_meters` scales the character in real units. The sample mesh came back exactly 1.8 m tall.
 
-4. **Download the rigged model and the clips.** The rig task keeps its files under `result` instead of `model_urls`.
+4. **Download the rigged model and the clips.** The rig task's `output` holds the rigged files and the clips instead of `model_urls`.
 
 ```python
-rig = client.wait("rigging", rig_id, label="rig")
-result = rig["result"]
+rig = client.wait(rig_id, label="rig")
+result = rig["output"]
 client.download(result["rigged_character_glb_url"], output / "rigged-character.glb")
 client.download(result["rigged_character_fbx_url"], output / "rigged-character.fbx")
 client.download(result["basic_animations"]["walking_glb_url"], output / "walking.glb")
 client.download(result["basic_animations"]["running_glb_url"], output / "running.glb")
 ```
 
-   The three GLBs carry the base color texture plus the metallic-roughness and normal maps from step 1. The FBX carries only the base color texture.
+   The three GLBs carry the base color texture plus the metallic-roughness and normal maps from step 1. The FBX carries the same maps as separate images. The skeleton is the default Mixamo one, in meters, and the clips are named `Walking` and `Running`.
 
 ## What you get
 
@@ -275,18 +276,20 @@ These are measurements of the two recorded sample runs, one per language. The Py
 | `walking.glb` | The same character and textures with a 1.07-second walking loop |
 | `running.glb` | The same character and textures with a 0.67-second running loop |
 
-The skeleton uses conventional humanoid names such as `Hips`, `LeftUpLeg`, `Spine` and `Head`, which engine retargeting tools can map automatically. The rigger also returns FBX and armature-only GLB versions of both clips under `result.basic_animations`; add downloads for them if your pipeline needs them.
+Those runs used Meshy's own skeleton, with humanoid names such as `Hips`, `LeftUpLeg`, `Spine` and `Head`. A run with the current code returns the default Mixamo skeleton instead: 28 joints named like `mixamorig:Hips` and `mixamorig:LeftUpLeg`, in meters, which engine retargeting tools can also map automatically. The rigger also returns FBX and armature-only GLB versions of both clips under `output.basic_animations`; add downloads for them if your pipeline needs them.
 
 ## Parameters worth changing
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`pose_mode`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"a-pose"` | Arms away from the body give the rigger clear limbs. `"t-pose"` also works |
-| [`should_remesh`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `true` | Required for `target_polycount` to apply, which keeps the model under the rigger’s 300,000-face limit |
-| [`target_polycount`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `30000` | A common budget for a real-time character. Anything from 100 to 300,000 is accepted |
-| [`should_texture`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `true` | The rigger expects a textured model |
-| [`enable_pbr`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `true` | The rigged GLBs keep these maps; the FBX keeps only the base color |
-| [`input_task_id`](https://docs.meshy.ai/en/api/rigging#create-a-rigging-task) (rigging) | the image-to-3d task ID | Chains the two tasks inside Meshy. To rig a GLB you already have, send `model_url` with a public URL or a GLB data URI instead |
-| [`height_meters`](https://docs.meshy.ai/en/api/rigging#create-a-rigging-task) | `1.8` | Character height in meters. The API default is 1.7 |
+| [`pose_mode`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"a-pose"` | Arms away from the body give the rigger clear limbs. `"t-pose"` also works |
+| [`should_remesh`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `true` | Required for `target_polycount` to apply, which keeps the model under the rigger’s limit of 380,000 triangles |
+| [`target_polycount`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `30000` | A common budget for a real-time character. Anything from 100 to 300,000 is accepted |
+| [`should_texture`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `true` | The rigger expects a textured model |
+| [`texture_model`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `"meshy-7"` | Required for a textured model. Meshy 7 makes the PBR maps; `"meshy-n1"` paints stylized color with fewer seams, base color only. See [Choose by project](https://docs.meshy.ai/en/api/v2/models#choose-by-project) |
+| [`enable_pbr`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `true` | The rigged GLBs and FBX keep these maps |
+| [`input_task_id`](https://docs.meshy.ai/en/api/v2/rigging#create-a-rigging-task) (rigging) | the image-to-3d task ID | Chains the two tasks inside Meshy. To rig a GLB you already have, send `model_url` with a public URL or a GLB data URI instead |
+| [`height_meters`](https://docs.meshy.ai/en/api/v2/rigging#create-a-rigging-task) | `1.8` | Character height in meters. Without it, the character keeps the size the model stage gave it |
+| [`skeleton_template`](https://docs.meshy.ai/en/api/v2/rigging#create-a-rigging-task) | omitted (`mixamo`) | The skeleton's bone names and hierarchy. `ue5_mannequin`, `unity_humanoid`, `meshyrig` (Meshy's own) and five others match other tools; animation tasks made from the rig use the same skeleton |
 
-`ai_model` is omitted, so the model stage uses the API’s current default.
+`ai_model` is omitted, so the model stage uses the API’s current default, and `texture_model` picks Meshy 7 for its texture.

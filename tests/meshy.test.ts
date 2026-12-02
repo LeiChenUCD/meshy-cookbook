@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { afterEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { Meshy, MeshyAPIError, MeshyTaskError, MeshyTimeoutError, retryAfterMs, type Task } from "../shared/typescript/meshy.js";
+import { Meshy, MeshyAPIError, MeshyTaskError, MeshyTimeoutError, retryAfterMs, type FinishedTask } from "../shared/typescript/meshy.js";
 import { run } from "../examples/03-text-to-hero-prop/typescript/main.js";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -15,11 +15,11 @@ const blockNetwork: typeof fetch = async () => { throw new Error("Unexpected HTT
 globalThis.fetch = blockNetwork;
 afterEach(() => { globalThis.fetch = blockNetwork; });
 
-function task(endpoint: string, id: string): Task {
-  return { id, status: "SUCCEEDED", progress: 100,
-    image_urls: ["https://example.invalid/concept?signature=private"],
-    model_urls: { glb: "https://example.invalid/model" }, thumbnail_url: "https://example.invalid/preview",
-    consumed_credits: endpoint === "text-to-image" ? 9 : 35 };
+function task(id: string): FinishedTask {
+  return { id, type: id === "concept-id" ? "text-to-image" : "image-to-3d", status: "SUCCEEDED", progress: 100,
+    consumed_credits: id === "concept-id" ? 9 : 35, task_error: null,
+    output: { image_urls: ["https://example.invalid/concept?signature=private"],
+      model_urls: { glb: "https://example.invalid/model" }, thumbnail_url: "https://example.invalid/preview" } };
 }
 
 function fakeClient() {
@@ -32,7 +32,7 @@ function fakeClient() {
       created.push({ endpoint, payload });
       return endpoint === "text-to-image" ? "concept-id" : "model-id";
     },
-    async wait(endpoint: string, id: string) { waited.push(id); return task(endpoint, id); },
+    async wait(id: string) { waited.push(id); return task(id); },
     async download(url: string, dest: string) { downloaded.push(dest); return dest; },
   };
 }
@@ -59,9 +59,9 @@ test("resume model does not depend on an expired concept", async (context) => di
   await checkpoint(output);
   const client = fakeClient();
   const wait = client.wait;
-  client.wait = async (endpoint, id) => {
-    if (endpoint === "text-to-image") throw new MeshyAPIError(404, "expired concept");
-    return wait(endpoint, id);
+  client.wait = async (id) => {
+    if (id === "concept-id") throw new MeshyAPIError(404, "expired concept");
+    return wait(id);
   };
   const logs = context.mock.method(console, "log", () => {});
   await run(undefined, true, output, client);
@@ -76,7 +76,7 @@ test("resume concept creates only the missing model", async () => directory(asyn
   await run(undefined, true, output, client);
   assert.deepEqual(client.created, [{ endpoint: "image-to-3d", payload: {
     ai_model: "meshy-7.1", input_task_id: "concept-id", geometry_resolution: "4k", should_texture: true,
-    enable_pbr: true, texture_resolution: "4k", target_formats: ["glb"],
+    texture_model: "meshy-7", enable_pbr: true, texture_resolution: "4k", target_formats: ["glb"],
   } }]);
   assert.equal(JSON.parse(await readFile(join(output, "run.json"), "utf8")).model_task_id, "model-id");
 }));
@@ -102,9 +102,9 @@ test("new run checkpoints both IDs without signed URLs", async () => directory(a
 test("interruption after model creation resumes without new tasks", async () => directory(async (output) => {
   const client = fakeClient();
   const wait = client.wait;
-  client.wait = async (endpoint, id) => {
-    if (endpoint === "image-to-3d") throw new Error("interrupted");
-    return wait(endpoint, id);
+  client.wait = async (id) => {
+    if (id === "model-id") throw new Error("interrupted");
+    return wait(id);
   };
   await assert.rejects(run("A chest", false, output, client), /interrupted/);
   assert.equal(JSON.parse(await readFile(join(output, "run.json"), "utf8")).model_task_id, "model-id");
@@ -162,18 +162,31 @@ test("invalid checkpoint, changed prompt and accidental new run fail before open
   await assert.rejects(run(undefined, false, output), /already exists/);
 }));
 
-test("text-to-3d is the only v2 endpoint", () => {
-  assert.equal(Meshy.url("text-to-3d"), "https://api.meshy.ai/openapi/v2/text-to-3d");
-  for (const endpoint of ["image-to-3d", "multi-image-to-3d", "text-to-image", "rigging", "retexture", "remesh"]) {
-    assert.equal(Meshy.url(endpoint), `https://api.meshy.ai/openapi/v1/${endpoint}`);
+test("every endpoint is under v2", () => {
+  for (const endpoint of ["text-to-3d", "image-to-3d", "multi-image-to-3d", "text-to-image", "rigging", "retexture", "remesh", "print/analyze"]) {
+    assert.equal(Meshy.url(endpoint), `https://api.meshy.ai/openapi/v2/${endpoint}`);
   }
+});
+
+test("create returns the task id and get reads the tasks route", async (context) => {
+  context.mock.method(console, "log", () => {});
+  const urls: string[] = [];
+  const replies = [
+    new Response(JSON.stringify({ id: "task-id", type: "image-to-3d", status: "PENDING", output: null }), { status: 202, headers: { "Retry-After": "5" } }),
+    new Response(JSON.stringify(task("task-id")), { status: 200 }),
+  ];
+  globalThis.fetch = (async (url: string | URL | Request) => { urls.push(String(url)); return replies.shift()!; }) as typeof fetch;
+  const client = new Meshy("offline-test", "/nonexistent/.env");
+  assert.equal(await client.create("image-to-3d", { image_url: "x" }), "task-id");
+  assert.equal((await client.get("task-id")).output?.model_urls.glb, "https://example.invalid/model");
+  assert.deepEqual(urls, ["https://api.meshy.ai/openapi/v2/image-to-3d", "https://api.meshy.ai/openapi/v2/tasks/task-id"]);
 });
 
 test("transient polling error retries then returns success", async () => {
   const client = new Meshy("offline-test", "/nonexistent/.env");
   let calls = 0;
-  client.get = async () => { if (++calls === 1) throw new MeshyAPIError(503, "busy"); return task("image-to-3d", "x"); };
-  assert.equal((await client.wait("image-to-3d", "x")).status, "SUCCEEDED");
+  client.get = async () => { if (++calls === 1) throw new MeshyAPIError(503, "busy"); return task("x"); };
+  assert.equal((await client.wait("x")).status, "SUCCEEDED");
   assert.equal(calls, 2);
 });
 
@@ -181,16 +194,17 @@ test("terminal, auth and timeout errors stop polling", async () => {
   const client = new Meshy("offline-test", "/nonexistent/.env");
   for (const status of ["FAILED", "CANCELED"] as const) {
     let calls = 0;
-    client.get = async () => { calls++; return { ...task("image-to-3d", "x"), status, task_error: { message: "bad input" } }; };
-    await assert.rejects(client.wait("image-to-3d", "x"), MeshyTaskError);
+    client.get = async () => { calls++; return { ...task("x"), status, output: null,
+      task_error: { type: "invalid_input", code: "invalid_input", message: "bad input", doc_url: null } }; };
+    await assert.rejects(client.wait("x"), (error) => error instanceof MeshyTaskError && /bad input/.test(error.message));
     assert.equal(calls, 1);
   }
   let calls = 0;
   client.get = async () => { calls++; throw new MeshyAPIError(401, "unauthorized"); };
-  await assert.rejects(client.wait("image-to-3d", "x"), MeshyAPIError);
+  await assert.rejects(client.wait("x"), MeshyAPIError);
   assert.equal(calls, 1);
-  client.get = async () => ({ ...task("image-to-3d", "x"), status: "PENDING" });
-  await assert.rejects(client.wait("image-to-3d", "x", "", 0), MeshyTimeoutError);
+  client.get = async () => ({ ...task("x"), status: "PENDING", output: null });
+  await assert.rejects(client.wait("x", "", 0), MeshyTimeoutError);
 });
 
 test("paid POST network error is never automatically retried", async () => {
@@ -271,9 +285,9 @@ test("create and polling follow Retry-After, and wait defaults to an hour", asyn
   const client = new Meshy("offline-test", "/nonexistent/.env");
   const replies = [
     new Response("busy", { status: 429, headers: { "Retry-After": "0" } }),
-    new Response(JSON.stringify({ result: "task-id" }), { status: 202 }),
-    new Response(JSON.stringify({ ...task("image-to-3d", "x"), status: "IN_PROGRESS" }), { status: 200, headers: { "Retry-After": "0" } }),
-    new Response(JSON.stringify(task("image-to-3d", "x")), { status: 200 }),
+    new Response(JSON.stringify({ id: "task-id", status: "PENDING", output: null }), { status: 202 }),
+    new Response(JSON.stringify({ ...task("x"), status: "IN_PROGRESS", output: null }), { status: 200, headers: { "Retry-After": "0" } }),
+    new Response(JSON.stringify(task("x")), { status: 200 }),
   ];
   globalThis.fetch = (async () => replies.shift()!) as typeof fetch;
   const started = Date.now();
@@ -281,7 +295,7 @@ test("create and polling follow Retry-After, and wait defaults to an hour", asyn
   console.log = () => {};
   try {
     assert.equal(await client.create("image-to-3d", {}), "task-id"); // without the header this retry would wait 1 s
-    assert.equal((await client.wait("image-to-3d", "x")).status, "SUCCEEDED"); // and this poll 5 s
+    assert.equal((await client.wait("x")).status, "SUCCEEDED"); // and this poll 5 s
   } finally {
     console.log = log;
   }
@@ -294,10 +308,10 @@ test("create and polling follow Retry-After, and wait defaults to an hour", asyn
   const clock = [0, 1_800_001, 3_600_001];
   Date.now = () => clock.shift() ?? 3_600_001;
   (client as unknown as { pollMs: number }).pollMs = 0;
-  client.get = async () => ({ ...task("image-to-3d", "x"), status: "IN_PROGRESS" as const });
+  client.get = async () => ({ ...task("x"), status: "IN_PROGRESS" as const, output: null });
   console.log = () => {};
   try {
-    await assert.rejects(client.wait("image-to-3d", "x"), /after 3600 s/);
+    await assert.rejects(client.wait("x"), /after 3600 s/);
   } finally {
     Date.now = now;
     console.log = log;

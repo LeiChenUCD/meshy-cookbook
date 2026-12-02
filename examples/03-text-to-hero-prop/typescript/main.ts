@@ -95,7 +95,7 @@ export async function run(prompt?: string, resume = false, output = OUTPUT, clie
     conceptId = await createStage(checkpoint, state, "concept", () => client.create("text-to-image", {
       ai_model: "gpt-image-2-5-sunburst",
       prompt: state.prompt,
-      remove_background: true,
+      background: "transparent",
     }));
     state.concept_task_id = conceptId;
     state.creating = null;
@@ -104,14 +104,15 @@ export async function run(prompt?: string, resume = false, output = OUTPUT, clie
   let conceptCredits: number | undefined;
   let taskId = state.model_task_id;
   if (taskId === null) {
-    const concept = await client.wait("text-to-image", conceptId);
-    await client.download(concept.image_urls[0], join(output, "hero-prop-concept.png"));
+    const concept = await client.wait(conceptId);
+    await client.download(concept.output.image_urls[0], join(output, "hero-prop-concept.png"));
     conceptCredits = concept.consumed_credits;
     taskId = await createStage(checkpoint, state, "model", () => client.create("image-to-3d", {
       ai_model: "meshy-7.1",
       input_task_id: conceptId,
       geometry_resolution: "4k",
       should_texture: true,
+      texture_model: "meshy-7",
       enable_pbr: true,
       texture_resolution: "4k",
       target_formats: ["glb"],
@@ -120,9 +121,9 @@ export async function run(prompt?: string, resume = false, output = OUTPUT, clie
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  const task = await client.wait("image-to-3d", taskId);
-  await client.download(task.model_urls.glb, join(output, "hero-prop.glb"));
-  await client.download(task.thumbnail_url, join(output, "hero-prop-thumbnail.png"));
+  const task = await client.wait(taskId);
+  await client.download(task.output.model_urls.glb, join(output, "hero-prop.glb"));
+  await client.download(task.output.thumbnail_url, join(output, "hero-prop-thumbnail.png"));
   const credits = conceptCredits !== undefined
     ? `${conceptCredits + task.consumed_credits} credits total`
     : `${task.consumed_credits} model credits; concept stage excluded`;

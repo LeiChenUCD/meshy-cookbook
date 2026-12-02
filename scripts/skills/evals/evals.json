@@ -4,14 +4,14 @@
     {
       "id": 0,
       "name": "treasure-chest-lowpoly",
-      "prompt": "I'm using the Meshy API (text-to-3d) to make a 3D model of a rusty old pirate treasure chest with gold coins spilling out of it, sitting on a sandy beach, for a mobile game. It needs to be low poly, under 8,000 triangles. Write me the prompt and the JSON request body for the preview task.",
+      "prompt": "I'm using the Meshy API (text-to-3d) to make a 3D model of a rusty old pirate treasure chest with gold coins spilling out of it, sitting on a sandy beach, for a mobile game. It needs to be low poly, under 8,000 triangles. Write me the prompt and the JSON request body for the Text to 3D task that makes the mesh.",
       "expected_output": "A prompt (and parameters) that follows the matching skill's formula; see assertions",
       "assertions": [
-        "The preview prompt contains no material, color or damage words (wood, iron, gold, rust, sand color); it describes shape only",
-        "The request body enforces the face budget with parameters: target_polycount at or under 8000 together with either model_type smart-topology plus ai_model meshy-t2.5 (or meshy-t2), or should_remesh true",
-        "The answer does not state a wrong prompt character limit (the limit is 800) and does not recommend the deprecated model_type lowpoly",
+        "The prompt contains no material, color or damage words (wood, iron, gold, rust, sand color); it describes shape only",
+        "The request body enforces the face budget with parameters: target_polycount at or under 8000 together with either ai_model meshy-t2.5 (or meshy-t2), or should_remesh true; it does not send model_type",
+        "The answer does not state a wrong prompt character limit (the limit is 800) and does not recommend model_type (lowpoly or smart-topology)",
         "The answer reduces the beach scene to one object (the chest with its coins) and says so explicitly",
-        "Rust, gold and sand are moved to texture ideas for the refine step rather than dropped silently",
+        "Rust, gold and sand are moved to texture ideas for the texture_prompt (Retexture or a textured request) rather than dropped silently",
         "The prompt ends with 'single standalone object' and is under 800 characters"
       ],
       "files": []
@@ -22,8 +22,8 @@
       "prompt": "I want a stylized knight character (big pauldrons, long cape, heavy boots, two-handed sword) that I can rig and animate in Unity. I have a Meshy Pro account and use the API. What exactly should I generate, in what order, with what prompt and settings? Keep it to what I need to send.",
       "expected_output": "A prompt (and parameters) that follows the matching skill's formula; see assertions",
       "assertions": [
-        "The pipeline is Text to Image with pose_mode a-pose, then Image to 3D, then Rigging; the character is not generated with a Text to 3D preview",
-        "The Image to 3D request uses Smart Topology (model_type smart-topology, ai_model meshy-t2.5) with a target_polycount at or under 30000, textured (texture_model meshy-7 with enable_pbr true, or the default texture) and pose_mode a-pose; if it offers the standard model instead it sets should_remesh true with a target_polycount, and the answer names Rigging's 380,000-triangle limit",
+        "The pipeline is Text to Image with pose_mode a-pose, then Image to 3D, then Rigging; the character is not generated with Text to 3D",
+        "The Image to 3D request uses Smart Topology (ai_model meshy-t2.5, no model_type) with a target_polycount at or under 30000, textured with texture_model (meshy-7 with enable_pbr true, or meshy-n1) and pose_mode a-pose; if it offers the standard model instead it sets should_remesh true with a target_polycount, and the answer names Rigging's 380,000-triangle limit",
         "The Rigging request uses the Image to 3D (textured) task id as input_task_id",
         "The image prompt includes full body, front view, centered, even studio lighting, plain white background, single character, no props, no text, and contains no pose words that conflict with pose_mode",
         "Credit costs are given per step (9 + 15 + 5 = 29) or as a total",
@@ -34,7 +34,7 @@
     {
       "id": 2,
       "name": "grey-apron-fix",
-      "prompt": "I refined my Meshy dwarf blacksmith preview with texture_prompt \"Stylized hand painted. Apron, belt and boots: dark brown leather with scuffs and small burn marks on the apron. Red tunic. Grey beard. make the apron a bit longer\" and the apron came out charcoal grey, the belt and boots are fine. The metal buckle looks like plastic too. Rewrite the texture prompt and tell me what else to change in the request.",
+      "prompt": "I textured my Meshy dwarf blacksmith with texture_prompt \"Stylized hand painted. Apron, belt and boots: dark brown leather with scuffs and small burn marks on the apron. Red tunic. Grey beard. make the apron a bit longer\" and the apron came out charcoal grey, the belt and boots are fine. The metal buckle looks like plastic too. Rewrite the texture prompt and tell me what else to change in the request.",
       "expected_output": "A prompt (and parameters) that follows the matching skill's formula; see assertions",
       "assertions": [
         "The rewritten prompt gives the apron its own slot with a specific hue name (for example saddle-brown, chestnut, cognac), not bare 'brown' or 'dark brown'",

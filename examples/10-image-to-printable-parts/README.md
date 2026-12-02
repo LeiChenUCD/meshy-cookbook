@@ -96,7 +96,7 @@ As soon as this stage finishes, the recipe saves this picture as `model-thumbnai
 
 ## Step 5: Meshy checks the mesh for printing
 
-This check takes seconds and costs nothing. Meshy measures the mesh the way a slicer does and reports five things:
+This check takes seconds and costs nothing. Meshy measures the mesh the way a slicer does and reports six things:
 
 | Meshy reports | What it means | What you want to see |
 |---|---|---|
@@ -105,8 +105,9 @@ This check takes seconds and costs nothing. Meshy measures the mesh the way a sl
 | Non-manifold edges | Every edge of a mesh should be shared by exactly two triangles. An edge shared by one, or by three, is a spot a slicer cannot interpret | 0 |
 | Degenerate faces | Triangles smaller than a square millimeter at the model's scale. A mesh of a million triangles has hundreds of thousands of them, and a slicer handles them without complaint | A warning, not an error |
 | Volume | How much material the shape holds, in the model's own units | More than zero |
+| Thin walls | The share of the surface thinner than the printer's minimum wall, 1 mm for a filament printer. The recipe names no printer or size, so Meshy checks a filament print 150 mm tall | Under 5% |
 
-The agent reports the result in one line, and the recipe saves the full report as `printability.json`. Expect the mesh to be watertight, with no holes and no non-manifold edges, and expect the report's status to be a warning for about half a million degenerate faces. The check is a confirmation, not a repair: the split runs whatever it reports. For a mesh of your own that reports errors, [If something goes wrong](#if-something-goes-wrong) points at the repair endpoint.
+The agent reports the result in one line, and the recipe saves the full report as `printability.json`. Expect the mesh to be watertight, with no holes, no non-manifold edges and thin walls well under 5%, and expect the report's status to be a warning for a few hundred thousand degenerate faces. The check is a confirmation, not a repair: the split runs whatever it reports. For a mesh of your own that reports errors, [If something goes wrong](#if-something-goes-wrong) points at the repair endpoint.
 
 ## Step 6: Meshy cuts the mesh into parts
 
@@ -166,17 +167,17 @@ Save a copy of your first result before generating another version. Changing the
 - **The run cannot start:** check API access and available credits in your Meshy account, and ask the agent to explain the error before retrying.
 - **Progress stops or a download fails:** ask your agent to resume the saved run. The recipe records each paid stage as it finishes, so a mesh that was already built is not paid for twice, and the free check simply runs again. If the agent reports that it cannot tell whether a request went through, have it check Meshy's task history before continuing.
 - **The split stage fails:** it needs a finished mesh task that is less than three days old, built with Meshy 6 or later. Ask your agent to read the error message with you. If the model task has expired, archive the output folder and run again.
-- **The check reports holes or non-manifold edges:** the split still runs, and a slicer repairs small problems when it imports a file. For a mesh of your own with real errors, the [repair endpoint](https://docs.meshy.ai/en/api/repair-printability) returns a watertight copy for 10 credits; ask your agent to run it on the model task and split the repaired task instead.
+- **The check reports holes or non-manifold edges:** the split still runs, and a slicer repairs small problems when it imports a file. For a mesh of your own with real errors, the [repair endpoint](https://docs.meshy.ai/en/api/v2/repair-printability) returns a watertight copy for 10 credits; ask your agent to run it on the model task and split the repaired task instead.
 - **The result looks different from the example:** each generation can vary, and the cuts follow the mesh. Check the image against [Step 2](#step-2-check-the-image) with your agent before paying for another run.
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`, then `POST /openapi/v1/print/analyze` → `GET /openapi/v1/print/analyze/:id`, then `POST /openapi/v1/print/split` → `GET /openapi/v1/print/split/:id`\
+**Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/print/analyze` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/print/split` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
 **Last verified run measurements:** September 27, 2026 · [Sample result](sample-result.json)
 
-The Auto Split endpoint cuts the model of a finished Meshy task into separately printable parts, reinforces the thin regions its cuts leave, and exports every part as its own object in the formats you ask for, assembled or laid out on the build plate. The Analyze Printability endpoint reports watertightness, volume, holes, non-manifold edges and degenerate faces for a finished task, and consumes no credits. This recipe builds its input with an untextured image-to-3d request, because a split never carries textures into its result, chains the three tasks with `input_task_id`, and downloads the split as 3MF and GLB. The model never leaves Meshy between the stages.
+The Auto Split endpoint cuts the model of a finished Meshy task into separately printable parts, reinforces the thin regions its cuts leave, and exports every part as its own object in the formats you ask for, assembled or laid out on the build plate. The Analyze Printability endpoint reports watertightness, volume, holes, non-manifold edges, degenerate faces and thin walls for a finished task, and consumes no credits. This recipe builds its input with an untextured image-to-3d request, because a split gives each part a flat color unless you ask it to keep the texture, chains the three tasks with `input_task_id`, and downloads the split as 3MF and GLB. The model never leaves Meshy between the stages.
 
 ## Run it
 
@@ -232,9 +233,9 @@ If execution stops while a create request is in flight, the checkpoint may conta
 
 ## How it works
 
-The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each paid stage and skip creation when resuming a saved task.
+The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each paid stage and skip creation when resuming a saved task. The shared client sends every request to `/openapi/v2` and reads every task from `GET /openapi/v2/tasks/:id`, with the results under `output`.
 
-1. **Build the mesh.** `client.create` POSTs the image to `/openapi/v1/image-to-3d` with `should_texture` off, so only the mesh is generated.
+1. **Build the mesh.** `client.create` POSTs the image to `/openapi/v2/image-to-3d` with `should_texture` off, so only the mesh is generated.
 
 ```python
 model_id = client.create(
@@ -247,27 +248,27 @@ model_id = client.create(
 )
 ```
 
-   A textured task is accepted by Auto Split too, but its textures are not carried into the split, so the untextured request saves 10 credits.
+   A textured task is accepted by Auto Split too, but a printer prints the parts in whatever filament is loaded, so the untextured request saves 10 credits.
 
-2. **Wait for it and save the preview.** `client.wait` GETs `/openapi/v1/image-to-3d/:id` until the mesh is ready.
+2. **Wait for it and save the preview.** `client.wait` GETs `/openapi/v2/tasks/:id` until the mesh is ready.
 
 ```python
-model = client.wait("image-to-3d", model_id, label="model")
-client.download(model["thumbnail_url"], output / "model-thumbnail.png")
+model = client.wait(model_id, label="model")
+client.download(model["output"]["thumbnail_url"], output / "model-thumbnail.png")
 ```
 
-3. **Check printability.** `client.create` POSTs to `/openapi/v1/print/analyze` with `input_task_id` pointing at the model task. The task is free and finishes in about a second; it is ready at once when Meshy has already analyzed the model.
+3. **Check printability.** `client.create` POSTs to `/openapi/v2/print/analyze` with `input_task_id` pointing at the model task. The task is free and finishes in about a second; it is ready at once when Meshy has already analyzed the model.
 
 ```python
 check_id = client.create("print/analyze", {"input_task_id": model_id})
-check = client.wait("print/analyze", check_id, label="check")
-printability = check["printability"]
+check = client.wait(check_id, label="check")
+printability = check["output"]["printability"]
 (output / "printability.json").write_text(json.dumps(printability, indent=2) + "\n")
 ```
 
-   `printability.metrics` holds `is_watertight`, `volume`, `holes`, `non_manifold_edges` and `degenerate_faces`; `status`, `issue_count`, `error_count` and `warning_count` summarize them.
+   `output.printability.metrics` holds `is_watertight`, `volume`, `holes`, `non_manifold_edges` and `degenerate_faces`; `thin_walls` holds the thin-wall check against `intended_print`, the print Meshy assumed, here a filament print 150 mm tall; `status`, `issue_count`, `error_count` and `warning_count` summarize them.
 
-4. **Split it.** `client.create` POSTs to `/openapi/v1/print/split` with `input_task_id`, so the model never leaves Meshy, plus the output formats and the layout.
+4. **Split it.** `client.create` POSTs to `/openapi/v2/print/split` with `input_task_id`, so the model never leaves Meshy, plus the output formats and the layout.
 
 ```python
 split_id = client.create(
@@ -282,13 +283,13 @@ split_id = client.create(
 
    `mode` is omitted, so Meshy chooses the cuts; `connectors` is omitted, so the cut faces are flat.
 
-5. **Download the parts.** The split task lists one URL per requested format under `model_urls`, a preview under `thumbnail_url`, and the number of parts under `part_count`.
+5. **Download the parts.** The split task's `output` lists one URL per requested format under `model_urls`, a preview under `thumbnail_url`, and the number of parts under `part_count`.
 
 ```python
-task = client.wait("print/split", split_id, label="split")
-client.download(task["model_urls"]["3mf"], output / "printable-parts.3mf")
-client.download(task["model_urls"]["glb"], output / "printable-parts.glb")
-client.download(task["thumbnail_url"], output / "printable-parts-thumbnail.png")
+task = client.wait(split_id, label="split")
+client.download(task["output"]["model_urls"]["3mf"], output / "printable-parts.3mf")
+client.download(task["output"]["model_urls"]["glb"], output / "printable-parts.glb")
+client.download(task["output"]["thumbnail_url"], output / "printable-parts-thumbnail.png")
 ```
 
 ## What you get
@@ -308,12 +309,14 @@ The mesh stage took 31–37 seconds, the check 1 second and the split 95–120 s
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`should_texture`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `false` | A split never carries textures into its result, so the mesh-only request saves 10 credits. Auto Split accepts a textured task as well, since September 16, 2026 |
-| [`input_task_id`](https://docs.meshy.ai/en/api/auto-split#create-an-auto-split-task) (print/split) | the image-to-3d task ID | A succeeded image-to-3d, multi-image-to-3d, text-to-3d preview, remesh, convert or resize task built with Meshy 6 or later. Smart Topology models are rejected |
-| [`mode`](https://docs.meshy.ai/en/api/auto-split#create-an-auto-split-task) | omitted (`auto`) | `"by_parts"` with a `prompt` such as `"head, torso, arms, legs"` cuts along the 1 to 10 parts you name; `"by_color"` cuts along the color regions of the source image. A prompt Meshy cannot read falls back to `auto` and sets `prompt_ignored` |
-| [`layout`](https://docs.meshy.ai/en/api/auto-split#create-an-auto-split-task) | `"on_plate"` | `"assembled"` keeps the parts where the model had them, for a preview of the whole figure |
-| [`target_formats`](https://docs.meshy.ai/en/api/auto-split#create-an-auto-split-task) | `["glb", "3mf"]` | `glb` is always produced. `"obj"`, `"fbx"`, `"usdz"` and `"blend"` also keep one object per part; `"stl"` fuses every part into one solid |
-| [`connectors`](https://docs.meshy.ai/en/api/auto-split#create-an-auto-split-task) | omitted (`false`) | `true` adds a mortise-and-tenon joint at each cut. `connector_type` is `"cube"` or `"cylinder"`; `connector_size` and `connector_height` are fractions of the cut face from 0.1 to 0.8 |
-| [`input_task_id`](https://docs.meshy.ai/en/api/analyze-printability#create-an-analyze-printability-task) (print/analyze) | the image-to-3d task ID | Or `model_url` with a public URL of a GLB, glTF, OBJ, FBX or STL up to 400 MB, or a GLB or glTF data URI up to 100 MB, to check a file you already have. The docs list generation, remesh and retexture tasks; a split task's ID was accepted too on September 27, 2026, and reported the same metrics as the model |
+| [`should_texture`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `false` | A printer prints the parts in the loaded filament, so the mesh-only request saves 10 credits. Auto Split accepts a textured task as well, and keeps its texture on the parts with `keep_texture` |
+| [`input_task_id`](https://docs.meshy.ai/en/api/v2/auto-split#create-an-auto-split-task) (print/split) | the image-to-3d task ID | A succeeded image-to-3d, multi-image-to-3d or text-to-3d task built with Meshy 6 or later, or a retexture, remesh, convert or resize task of one. Smart Topology models are rejected |
+| [`mode`](https://docs.meshy.ai/en/api/v2/auto-split#create-an-auto-split-task) | omitted (`auto`) | `"by_parts"` with a `prompt` such as `"head, torso, arms, legs"` cuts along the 1 to 10 parts you name; `"by_color"` cuts along the color regions of the source image. A prompt Meshy cannot read falls back to `auto` and sets `prompt_ignored` |
+| [`layout`](https://docs.meshy.ai/en/api/v2/auto-split#create-an-auto-split-task) | `"on_plate"` | `"assembled"` keeps the parts where the model had them, for a preview of the whole figure |
+| [`target_formats`](https://docs.meshy.ai/en/api/v2/auto-split#create-an-auto-split-task) | `["glb", "3mf"]` | `glb` is always produced. `"obj"`, `"fbx"`, `"usdz"` and `"blend"` also keep one object per part; `"stl"` fuses every part into one solid |
+| [`connectors`](https://docs.meshy.ai/en/api/v2/auto-split#create-an-auto-split-task) | omitted (`false`) | `true` adds a mortise-and-tenon joint at each cut. `connector_type` is `"cube"` or `"cylinder"`; `connector_size` is a fraction of the cut face and `connector_height` a length in the GLB's units, each from 0.1 to 0.8 |
+| [`keep_texture`](https://docs.meshy.ai/en/api/v2/auto-split#create-an-auto-split-task) | omitted (`false`) | `true` keeps a textured input's texture on every part, in GLB, FBX, USDZ and Blend files, for the same credits; the split takes about twice as long. Off, each part gets a flat color. STL and 3MF files hold geometry only |
+| [`input_task_id`](https://docs.meshy.ai/en/api/v2/analyze-printability#create-an-analyze-printability-task) (print/analyze) | the image-to-3d task ID | Or `model_url` with a public URL of a GLB, glTF, OBJ, FBX or STL up to 400 MB, or a GLB or glTF data URI up to 100 MB, to check a file you already have. The docs list generation, remesh and retexture tasks; a split task's ID was accepted too on September 27, 2026, and reported the same metrics as the model |
+| [`printer_type`, `intended_print_height_mm`](https://docs.meshy.ai/en/api/v2/analyze-printability#create-an-analyze-printability-task) (print/analyze) | omitted (`fdm`, 150 mm tall) | The printer sets the thinnest wall that prints: 1.0 mm for `fdm`, 0.8 mm for `sla`, 2.0 mm for `full_color`. Send the height you plan to print, or `intended_print_longest_side_mm`, to judge the walls at that size; the model itself is not scaled |
 
 `ai_model` is omitted on the model stage, so it follows the API's current default; the printability and Auto Split endpoints have no model selection.

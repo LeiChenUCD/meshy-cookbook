@@ -71,15 +71,14 @@ function run<T>(
   })
 }
 
-/** One API request, signed by the CLI's stored sign-in. `path` starts with
- * its API version, like `/v2/text-to-3d` or `/v1/rigging/<id>`. */
+/** One API request, signed by the CLI's stored sign-in. `path` is under
+ * /openapi/v2, like `/text-to-3d` or `/tasks/<id>`. */
 async function cliRequest(
   method: "GET" | "POST",
   path: string,
   body?: unknown,
 ) {
-  const [, version, ...rest] = path.split("/")
-  const args = ["api", method, `/${rest.join("/")}`, `--${version}`]
+  const args = ["api", method, path, "--v2"]
   if (body !== undefined) args.push("--data", JSON.stringify(body))
   const envelope = await run<{ http_status: number; body: unknown }>(args)
   if (envelope.ok && envelope.result) return envelope.result.body

@@ -96,6 +96,7 @@ def run(image: str | None = None, resume: bool = False, output: Path = OUTPUT, c
                     "should_remesh": True,
                     "target_polycount": 30000,
                     "should_texture": True,
+                    "texture_model": "meshy-7",
                     "enable_pbr": True,
                     "target_formats": ["glb"],
                 },
@@ -105,8 +106,8 @@ def run(image: str | None = None, resume: bool = False, output: Path = OUTPUT, c
     model = None
     rig_id = state["rig_task_id"]
     if rig_id is None:
-        model = client.wait("image-to-3d", model_id, label="model")
-        client.download(model["thumbnail_url"], output / "character-thumbnail.png")
+        model = client.wait(model_id, label="model")
+        client.download(model["output"]["thumbnail_url"], output / "character-thumbnail.png")
         with creating(checkpoint, state, "rig"):
             rig_id = client.create(
                 "rigging",
@@ -117,8 +118,8 @@ def run(image: str | None = None, resume: bool = False, output: Path = OUTPUT, c
             )
         state.update(rig_task_id=rig_id, creating=None)
         save_state(checkpoint, state)
-    rig = client.wait("rigging", rig_id, label="rig")
-    result = rig["result"]
+    rig = client.wait(rig_id, label="rig")
+    result = rig["output"]
     client.download(result["rigged_character_glb_url"], output / "rigged-character.glb")
     client.download(result["rigged_character_fbx_url"], output / "rigged-character.fbx")
     client.download(result["basic_animations"]["walking_glb_url"], output / "walking.glb")

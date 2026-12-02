@@ -176,7 +176,7 @@ Save a copy of your first result before generating another version. Changing the
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`, then `POST /openapi/v1/remesh` → `GET /openapi/v1/remesh/:id`\
+**Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/remesh` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
 **Last verified run measurements:** September 27, 2026 · [Sample result](sample-result.json)
@@ -241,9 +241,9 @@ If execution stops while a create request is in flight, the checkpoint may conta
 
 ## How it works
 
-The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each stage and skip creation when resuming a saved task.
+The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each stage and skip creation when resuming a saved task. The shared client sends every request to `/openapi/v2` and reads every task from `GET /openapi/v2/tasks/:id`, with the results under `output`.
 
-1. **Build the dense model.** `client.create` POSTs the chest image to `/openapi/v1/image-to-3d` as a textured task with PBR maps, the exact request cookbook 01 makes.
+1. **Build the dense model.** `client.create` POSTs the chest image to `/openapi/v2/image-to-3d` as a task textured by Meshy 7 with PBR maps, the exact request cookbook 01 makes.
 
 ```python
 model_id = client.create(
@@ -251,21 +251,22 @@ model_id = client.create(
     {
         "image_url": image_url,
         "should_texture": True,
+        "texture_model": "meshy-7",
         "enable_pbr": True,
         "target_formats": ["glb"],
     },
 )
 ```
 
-2. **Wait for it and save the dense files.** `client.wait` GETs `/openapi/v1/image-to-3d/:id` until the model is ready.
+2. **Wait for it and save the dense files.** `client.wait` GETs `/openapi/v2/tasks/:id` until the model is ready.
 
 ```python
-model = client.wait("image-to-3d", model_id, label="model")
-client.download(model["model_urls"]["glb"], output / "dense-prop.glb")
-client.download(model["thumbnail_url"], output / "dense-prop-thumbnail.png")
+model = client.wait(model_id, label="model")
+client.download(model["output"]["model_urls"]["glb"], output / "dense-prop.glb")
+client.download(model["output"]["thumbnail_url"], output / "dense-prop-thumbnail.png")
 ```
 
-3. **Remesh it.** `client.create` POSTs to `/openapi/v1/remesh` with `input_task_id` pointing at the model task, so the model never leaves Meshy, plus the topology, the face count and both output formats.
+3. **Remesh it.** `client.create` POSTs to `/openapi/v2/remesh` with `input_task_id` pointing at the model task, so the model never leaves Meshy, plus the topology, the face count and both output formats.
 
 ```python
 remesh_id = client.create(
@@ -281,16 +282,16 @@ remesh_id = client.create(
 
    `target_polycount` counts faces of the chosen topology: 20,000 quads here, which the GLB stores as about 40,000 triangles.
 
-4. **Download the simplified files.** The task lists one URL per requested format under `model_urls`.
+4. **Download the simplified files.** The task lists one URL per requested format under `output.model_urls`.
 
 ```python
-task = client.wait("remesh", remesh_id, label="remesh")
-client.download(task["model_urls"]["glb"], output / "simplified-prop.glb")
-client.download(task["model_urls"]["fbx"], output / "simplified-prop.fbx")
-client.download(task["thumbnail_url"], output / "simplified-prop-thumbnail.png")
+task = client.wait(remesh_id, label="remesh")
+client.download(task["output"]["model_urls"]["glb"], output / "simplified-prop.glb")
+client.download(task["output"]["model_urls"]["fbx"], output / "simplified-prop.fbx")
+client.download(task["output"]["thumbnail_url"], output / "simplified-prop-thumbnail.png")
 ```
 
-   The remesh task also lists the re-baked maps under `texture_urls`: base color, metallic, roughness, normal and a combined metallic-roughness image.
+   The remesh task also lists the re-baked maps under `output.texture_urls`: base color, metallic, roughness, normal and a combined metallic-roughness image.
 
 ## What you get
 
@@ -323,11 +324,12 @@ The file size does not follow the count: 19 to 26 MB of every file is the three 
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`should_texture`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `true` | The remesh re-bakes whatever textures the model has. Set it to `false` for a 20-credit gray mesh |
-| [`enable_pbr`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `true` | The metallic, roughness and normal maps survive the remesh along with the base color |
-| [`input_task_id`](https://docs.meshy.ai/en/api/remesh#create-a-remesh-task) (remesh) | the image-to-3d task ID | Any successful image-to-3d, text-to-3d or retexture task from the last three days. To simplify a file you already have, send `model_url` with a public URL or a data URI instead |
-| [`topology`](https://docs.meshy.ai/en/api/remesh#create-a-remesh-task) | `"quad"` | Quads for modeling, rigging and subdivision. `"triangle"` gives a decimated triangle mesh with fewer vertices at the same face count |
-| [`target_polycount`](https://docs.meshy.ai/en/api/remesh#create-a-remesh-task) | `20000` | The target face count, from 100 to 300,000. Or send `decimation_mode` 1 to 4 instead, from ultra to low, and let Meshy pick the count |
-| [`target_formats`](https://docs.meshy.ai/en/api/remesh#create-a-remesh-task) | `["glb", "fbx"]` | Add `"obj"`, `"usdz"`, `"blend"`, `"stl"` or `"3mf"`. Omitted, only GLB is generated |
+| [`should_texture`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `true` | The remesh re-bakes whatever textures the model has. Set it to `false` for a 20-credit gray mesh |
+| [`texture_model`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `"meshy-7"` | Meshy 7, the texture model of the results on this page, with PBR maps at up to 8K. A textured request has to name its texture model; see [texture models](https://docs.meshy.ai/en/api/v2/models#texture-models) |
+| [`enable_pbr`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `true` | The metallic, roughness and normal maps survive the remesh along with the base color |
+| [`input_task_id`](https://docs.meshy.ai/en/api/v2/remesh#create-a-remesh-task) (remesh) | the image-to-3d task ID | Any successful image-to-3d, text-to-3d or retexture task from the last three days. To simplify a file you already have, send `model_url` with a public URL or a data URI instead |
+| [`topology`](https://docs.meshy.ai/en/api/v2/remesh#create-a-remesh-task) | `"quad"` | Quads for modeling, rigging and subdivision. `"triangle"` gives a decimated triangle mesh with fewer vertices at the same face count |
+| [`target_polycount`](https://docs.meshy.ai/en/api/v2/remesh#create-a-remesh-task) | `20000` | The target face count, from 100 to 300,000. Or send `decimation_mode` 1 to 4 instead, from ultra to low, and let Meshy pick the count |
+| [`target_formats`](https://docs.meshy.ai/en/api/v2/remesh#create-a-remesh-task) | `["glb", "fbx"]` | Add `"obj"`, `"usdz"`, `"blend"`, `"stl"` or `"3mf"`. Omitted, only GLB is generated |
 
-`ai_model` is omitted on the model stage, so it follows the API's current default; the remesh endpoint has no model selection.
+`ai_model` is omitted on the model stage, so it follows the API's current default; `texture_model` names Meshy 7, and the remesh endpoint has no model selection.

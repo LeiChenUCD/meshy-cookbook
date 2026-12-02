@@ -144,12 +144,12 @@ Save a copy of your first result before generating another version. Changing the
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`\
+**Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
 **Last verified run measurements:** September 21, 2026 · [Sample result](sample-result.json)
 
-Smart Topology generates a mesh directly at an approximate face count. This recipe uses it to create an untextured prop with a configurable face count. Texturing is turned off, so the task returns as soon as the mesh is built.
+Smart Topology generates a mesh directly at an approximate face count. This recipe uses it to create an untextured prop with a configurable face count. Texturing is turned off, so the task returns as soon as the mesh is built. The shared client sends every request to `/openapi/v2` and reads every task from `GET /openapi/v2/tasks/:id`, with the results under `output`.
 
 ## Run it
 
@@ -186,7 +186,7 @@ The face count can be anything from 100 to 15,000. Each run overwrites the files
 
 ## How it works
 
-1. **Create a Smart Topology task from the image.** `Meshy.data_uri` validates and encodes the PNG as a data URI before opening a client. `client.create` POSTs it to `/openapi/v1/image-to-3d` with `model_type` set to `smart-topology`, `ai_model` set to `meshy-t2`, and the face count you asked for.
+1. **Create a Smart Topology task from the image.** `Meshy.data_uri` validates and encodes the PNG as a data URI before opening a client. `client.create` POSTs it to `/openapi/v2/image-to-3d` with `ai_model` set to `meshy-t2`, a Smart Topology model, and the face count you asked for.
 
 ```python
 image_url = Meshy.data_uri(INPUT)
@@ -194,7 +194,6 @@ task_id = client.create(
     "image-to-3d",
     {
         "image_url": image_url,
-        "model_type": "smart-topology",
         "ai_model": "meshy-t2",
         "target_polycount": POLYCOUNT,
         "should_texture": False,
@@ -205,17 +204,17 @@ task_id = client.create(
 
    `should_texture` is `False` on purpose: the task ends when the mesh is ready instead of continuing into a texturing stage, which is what makes the run take seconds rather than minutes and cost 5 credits.
 
-2. **Wait for it.** `client.wait` GETs `/openapi/v1/image-to-3d/:id` until the task succeeds or reports an error.
+2. **Wait for it.** `client.wait` GETs `/openapi/v2/tasks/:id` until the task succeeds or reports an error.
 
 ```python
-task = client.wait("image-to-3d", task_id)
+task = client.wait(task_id)
 ```
 
-3. **Download the GLB and the preview.** `client.download` streams `model_urls.glb` and `thumbnail_url` to disk.
+3. **Download the GLB and the preview.** `client.download` streams `output.model_urls.glb` and `output.thumbnail_url` to disk.
 
 ```python
-client.download(task["model_urls"]["glb"], OUTPUT / "low-poly-prop.glb")
-client.download(task["thumbnail_url"], OUTPUT / "low-poly-prop-thumbnail.png")
+client.download(task["output"]["model_urls"]["glb"], OUTPUT / "low-poly-prop.glb")
+client.download(task["output"]["thumbnail_url"], OUTPUT / "low-poly-prop-thumbnail.png")
 print(f"Done: {OUTPUT / 'low-poly-prop.glb'}  ({task['consumed_credits']} credits)")
 ```
 
@@ -236,10 +235,9 @@ These sample measurements illustrate the tradeoffs; results vary. Only the 1,000
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`model_type`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `"smart-topology"` | Selects Smart Topology. Omit it for the standard, dense model. |
-| [`ai_model`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `"meshy-t2"` | The Smart Topology model the results on this page were recorded with, set so they still hold when the API default changes. `"meshy-t2.5"`, the default when `ai_model` is omitted, gives sharper detail and accepts 100 to 30,000 faces, but takes longer to generate. |
-| [`target_polycount`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `POLYCOUNT` (default `1000`) | The target face count, from 100 to 15,000 for `meshy-t2`; the result lands near it. See the comparison above to choose a starting point. |
-| [`should_texture`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `false` | Off, so Meshy returns the mesh as soon as it is built, for 5 credits. Set `true` to have Meshy paint a base color texture from the image, which adds a texturing stage and raises the run to 15 credits at the published prices; add `enable_pbr` for metallic, roughness and normal maps. |
-| [`target_formats`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `["glb"]` | Add `"fbx"` for Unity or Unreal |
+| [`ai_model`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `"meshy-t2"` | Selects Meshy T2, the faster Smart Topology model, which the results on this page were recorded with. `"meshy-t2.5"` gives sharper detail and accepts 100 to 30,000 faces, but takes longer to generate. Omit `ai_model` for Meshy 7.1, the standard, dense model. |
+| [`target_polycount`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `POLYCOUNT` (default `1000`) | The target face count, from 100 to 15,000 for `meshy-t2`; the result lands near it. See the comparison above to choose a starting point. |
+| [`should_texture`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `false` | Off, so Meshy returns the mesh as soon as it is built, for 5 credits. Set `true` with a `texture_model` to have Meshy paint the mesh from the image, which adds a texturing stage and raises the run to 15 credits at the published prices. `"meshy-n1"` paints clean color suited to low-poly game assets; `"meshy-7"` with `enable_pbr` adds metallic, roughness and normal maps. |
+| [`target_formats`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `["glb"]` | Add `"fbx"` for Unity or Unreal |
 
 Smart Topology produces triangles and does not support `geometry_resolution`. Use `target_polycount` to set the face count.

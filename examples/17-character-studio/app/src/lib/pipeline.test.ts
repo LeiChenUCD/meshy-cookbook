@@ -72,17 +72,17 @@ test("generateCharacter records each task id as it goes", async () => {
   await generateCharacter("A cheerful robot")
   const character = useStudio.getState().characters[0]
   expect(character?.stage).toBe("ready")
-  expect(character?.previewTaskId).toBe("preview-new")
-  expect(character?.refineTaskId).toBe("refine-new")
+  expect(character?.meshTaskId).toBe("mesh-new")
+  expect(character?.textureTaskId).toBe("texture-new")
   expect(character?.rigTaskId).toBe("rig-new")
   expect(character?.idleTaskId).toBe("animate-new")
-  expect(character?.previewUrl).toBe("/m/preview-new")
+  expect(character?.meshUrl).toBe("/m/mesh-new")
   expect(character?.modelUrl).toBe("/m/rig-new")
-  expect(posts.map((item) => item.kind)).toEqual([
-    "preview",
-    "refine",
-    "rig",
-    "animate",
+  expect(posts).toEqual([
+    { kind: "mesh", prompt: "A cheerful robot" },
+    { kind: "texture", meshTaskId: "mesh-new", prompt: "A cheerful robot" },
+    { kind: "rig", inputTaskId: "texture-new" },
+    expect.objectContaining({ kind: "animate", rigTaskId: "rig-new" }),
   ])
 })
 
@@ -96,8 +96,8 @@ test("resumeJobs polls an in-progress task instead of starting over", async () =
         progress: 20,
         textured: false,
         clips: [],
-        previewTaskId: "prev-1",
-        task: { kind: "refine", id: "ref-1" },
+        meshTaskId: "mesh-1",
+        task: { kind: "texture", id: "tex-1" },
       },
     ],
     activeId: "resume-me",
@@ -105,8 +105,8 @@ test("resumeJobs polls an in-progress task instead of starting over", async () =
   })
   await resumeJobs()
   expect(posts.map((item) => item.kind)).toEqual(["rig", "animate"])
-  expect(gets[0]).toEqual({ kind: "refine", id: "ref-1" })
+  expect(gets[0]).toEqual({ kind: "texture", id: "tex-1" })
   const character = useStudio.getState().characters[0]
   expect(character?.stage).toBe("ready")
-  expect(character?.refineTaskId).toBe("ref-1")
+  expect(character?.textureTaskId).toBe("tex-1")
 })

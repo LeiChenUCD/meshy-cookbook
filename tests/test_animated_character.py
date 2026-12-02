@@ -18,28 +18,29 @@ spec.loader.exec_module(animated)
 
 MODEL_PAYLOAD = {
     "pose_mode": "a-pose", "should_remesh": True, "target_polycount": 30000,
-    "should_texture": True, "enable_pbr": True, "target_formats": ["glb"],
+    "should_texture": True, "texture_model": "meshy-7", "enable_pbr": True, "target_formats": ["glb"],
 }
 RIG_PAYLOAD = {"input_task_id": "model-id", "height_meters": 1.8}
 ANIMATION_PAYLOAD = {"rig_task_id": "rig-id", "action_ids": [0, 466, 4]}
-CREDITS = {"image-to-3d": 30, "rigging": 5, "animations": 9}
+TYPES = {"model-id": ("image-to-3d", 30), "rig-id": ("rig", 5), "animation-id": ("animate", 9)}
 
 
-def task(endpoint, task_id):
-    base = {"id": task_id, "status": "SUCCEEDED", "progress": 100, "consumed_credits": CREDITS[endpoint]}
-    if endpoint == "rigging":
-        base["result"] = {
+def task(task_id, label=""):
+    kind, credits = TYPES[task_id]
+    base = {"id": task_id, "type": kind, "status": "SUCCEEDED", "progress": 100, "consumed_credits": credits, "task_error": None}
+    if kind == "rig":
+        base["output"] = {
             "rigged_character_glb_url": "https://example.invalid/rig.glb?signature=private",
             "rigged_character_fbx_url": "https://example.invalid/rig.fbx",
             "basic_animations": {"walking_glb_url": "https://example.invalid/walk.glb", "running_glb_url": "https://example.invalid/run.glb"},
         }
-    elif endpoint == "animations":
-        base["result"] = {
+    elif kind == "animate":
+        base["output"] = {
             "animation_glb_url": "https://example.invalid/clips.glb?signature=private",
             "animation_fbx_url": "https://example.invalid/clips.fbx",
         }
     else:
-        base.update(model_urls={"glb": "https://example.invalid/model"}, thumbnail_url="https://example.invalid/preview")
+        base["output"] = {"model_urls": {"glb": "https://example.invalid/model"}, "thumbnail_url": "https://example.invalid/preview"}
     return base
 
 
@@ -50,7 +51,7 @@ class AnimatedCharacterTests(unittest.TestCase):
         self.output = Path(self.directory.name)
         self.client = MagicMock()
         self.client.create.side_effect = ["model-id", "rig-id", "animation-id"]
-        self.client.wait.side_effect = lambda endpoint, task_id, label="": task(endpoint, task_id)
+        self.client.wait.side_effect = task
 
     def state(self, model="model-id", rig="rig-id", animation="animation-id", **changes):
         state = {
@@ -88,7 +89,7 @@ class AnimatedCharacterTests(unittest.TestCase):
         with patch("builtins.print") as print_output:
             animated.run(resume=True, output=self.output, client=self.client)
         self.client.create.assert_not_called()
-        self.client.wait.assert_called_once_with("animations", "animation-id", label="animation")
+        self.client.wait.assert_called_once_with("animation-id", label="animation")
         self.assertIn("9 animation credits; model and rig stages excluded", print_output.call_args.args[0])
 
     def test_resume_model_creates_rig_and_animation(self):

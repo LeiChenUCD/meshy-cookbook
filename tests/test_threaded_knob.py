@@ -24,12 +24,13 @@ MODEL_PAYLOAD = {"ai_model": "meshy-7.1", "should_texture": False, "target_forma
 REPORT = {"status": "healthy", "metrics": {"is_watertight": True, "non_manifold_edges": 0}, "thin_walls": {"thin_area_ratio": 0.04}}
 
 
-def task(endpoint, task_id):
-    if endpoint == "print/analyze":
-        return {"id": task_id, "status": "SUCCEEDED", "progress": 100, "consumed_credits": 0, "printability": REPORT}
-    return {"id": task_id, "status": "SUCCEEDED", "progress": 100, "consumed_credits": 20,
-            "model_urls": {"stl": "https://example.invalid/model.stl?signature=private"},
-            "thumbnail_url": "https://example.invalid/preview"}
+def task(task_id, label=""):
+    if task_id.startswith("check-"):
+        return {"id": task_id, "type": "print-analyze", "status": "SUCCEEDED", "progress": 100, "consumed_credits": 0,
+                "task_error": None, "output": {"printability": REPORT}}
+    return {"id": task_id, "type": "image-to-3d", "status": "SUCCEEDED", "progress": 100, "consumed_credits": 20, "task_error": None,
+            "output": {"model_urls": {"stl": "https://example.invalid/model.stl?signature=private"},
+                       "thumbnail_url": "https://example.invalid/preview"}}
 
 
 def solid_from_stl(path):
@@ -64,7 +65,7 @@ class ThreadedKnobTests(unittest.TestCase):
         self.output = Path(self.directory.name)
         self.client = MagicMock()
         self.client.create.side_effect = ["model-id", "check-1", "check-2"]
-        self.client.wait.side_effect = lambda endpoint, task_id, label="": task(endpoint, task_id)
+        self.client.wait.side_effect = task
         self.client.download.side_effect = lambda url, dest: shutil.copy(self.knob_stl, dest) if "model.stl" in url else dest.write_bytes(b"png")
 
     def state(self, model="model-id", **changes):
@@ -96,8 +97,8 @@ class ThreadedKnobTests(unittest.TestCase):
 
     def test_a_check_that_cannot_measure_thin_walls_still_saves_both_reports(self):
         unmeasured = {**REPORT, "thin_walls": {"thin_area_ratio": None}}
-        self.client.wait.side_effect = lambda endpoint, task_id, label="": (
-            {**task(endpoint, task_id), "printability": unmeasured} if endpoint == "print/analyze" else task(endpoint, task_id))
+        self.client.wait.side_effect = lambda task_id, label="": (
+            {**task(task_id), "output": {"printability": unmeasured}} if task_id.startswith("check-") else task(task_id))
         with patch("builtins.print") as print_output:
             recipe.run(output=self.output, client=self.client)
         self.assertEqual(json.loads((self.output / "printability-8-32.json").read_text()), {"without_hole": unmeasured, "finished": unmeasured})

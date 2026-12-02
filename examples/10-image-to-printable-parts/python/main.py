@@ -101,12 +101,12 @@ def run(image: str | None = None, resume: bool = False, output: Path = OUTPUT, c
     model = None
     split_id = state["split_task_id"]
     if split_id is None:
-        model = client.wait("image-to-3d", model_id, label="model")
-        client.download(model["thumbnail_url"], output / "model-thumbnail.png")
+        model = client.wait(model_id, label="model")
+        client.download(model["output"]["thumbnail_url"], output / "model-thumbnail.png")
         # The printability check is free, so a resumed run repeats it instead of checkpointing it.
         check_id = client.create("print/analyze", {"input_task_id": model_id})
-        check = client.wait("print/analyze", check_id, label="check")
-        printability = check["printability"]
+        check = client.wait(check_id, label="check")
+        printability = check["output"]["printability"]
         (output / "printability.json").write_text(json.dumps(printability, indent=2) + "\n")
         metrics = printability["metrics"]
         print(
@@ -125,16 +125,16 @@ def run(image: str | None = None, resume: bool = False, output: Path = OUTPUT, c
             )
         state.update(split_task_id=split_id, creating=None)
         save_state(checkpoint, state)
-    task = client.wait("print/split", split_id, label="split")
-    client.download(task["model_urls"]["3mf"], output / "printable-parts.3mf")
-    client.download(task["model_urls"]["glb"], output / "printable-parts.glb")
-    client.download(task["thumbnail_url"], output / "printable-parts-thumbnail.png")
+    task = client.wait(split_id, label="split")
+    client.download(task["output"]["model_urls"]["3mf"], output / "printable-parts.3mf")
+    client.download(task["output"]["model_urls"]["glb"], output / "printable-parts.glb")
+    client.download(task["output"]["thumbnail_url"], output / "printable-parts-thumbnail.png")
     credits = (
         f"{model['consumed_credits'] + task['consumed_credits']} credits total"
         if model is not None
         else f"{task['consumed_credits']} split credits; model stage excluded"
     )
-    print(f"Done: {output / 'printable-parts.3mf'}  ({task['part_count']} parts, {credits})")
+    print(f"Done: {output / 'printable-parts.3mf'}  ({task['output']['part_count']} parts, {credits})")
 
 
 if __name__ == "__main__":

@@ -101,7 +101,7 @@ This stage takes under a minute. Meshy takes the gray oak it just built, which n
 |---|
 | ![The low-poly oak restyled as an autumn tree](assets/result.png) |
 
-One limit to know: the restyled model comes back 2 meters on its longest side, twice the size of the gray oak, so set the scale in your 3D tool before placing it in a scene.
+One limit to know: the restyled model keeps the gray oak's size, about 1 meter on its longest side, so set the scale in your 3D tool before placing it in a scene. The recorded runs under [What you get](#what-you-get) came back at 2 meters.
 
 ## Step 6: Compare the two versions and open the texture maps
 
@@ -157,12 +157,12 @@ Save a copy of your first result before generating another version. Changing the
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`, then `POST /openapi/v1/retexture` → `GET /openapi/v1/retexture/:id`\
+**Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/retexture` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
 **Last verified run measurements:** September 27, 2026 · [Sample result](sample-result.json)
 
-The retexture endpoint generates new textures for a model Meshy already made, from a text style prompt, a style image or, with Meshy 7, up to four reference views. This recipe builds its input with the same untextured Smart Topology request as the [low-poly recipe](../02-image-to-low-poly-prop/), chains the two tasks with `input_task_id`, and textures the mesh from a text prompt with PBR maps. The model never leaves Meshy between the stages.
+The retexture endpoint generates new textures for a model Meshy already made, from a text prompt, a style image or up to four reference views, with the texture model you name in `texture_model`. This recipe builds its input with the same untextured Smart Topology request as the [low-poly recipe](../02-image-to-low-poly-prop/), chains the two tasks with `input_task_id`, and textures the mesh from a text prompt with PBR maps. The model never leaves Meshy between the stages.
 
 ## Run it
 
@@ -214,16 +214,15 @@ If execution stops while a create request is in flight, the checkpoint may conta
 
 ## How it works
 
-The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each stage and skip creation when resuming a saved task.
+The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each stage and skip creation when resuming a saved task. The shared client sends every request to `/openapi/v2` and reads every task from `GET /openapi/v2/tasks/:id`, with the results under `output`.
 
-1. **Build the gray oak.** `client.create` POSTs the oak image to `/openapi/v1/image-to-3d` as a Smart Topology task with a 1,000-face target and no texture, the exact request cookbook 02 makes.
+1. **Build the gray oak.** `client.create` POSTs the oak image to `/openapi/v2/image-to-3d` as a Smart Topology task with a 1,000-face target and no texture, the exact request cookbook 02 makes.
 
 ```python
 model_id = client.create(
     "image-to-3d",
     {
         "image_url": image_url,
-        "model_type": "smart-topology",
         "ai_model": "meshy-t2",
         "target_polycount": 1000,
         "should_texture": False,
@@ -232,40 +231,40 @@ model_id = client.create(
 )
 ```
 
-   The untextured result carries only `POSITION` data: no normals, no UVs, no material. That matters for `enable_original_uv` below.
+   The untextured result carries only `POSITION` data: no normals, no UVs, no material. That matters for `uv_mode` below.
 
-2. **Wait for the mesh and save its preview.** `client.wait` GETs `/openapi/v1/image-to-3d/:id` until the mesh is ready.
+2. **Wait for the mesh and save its preview.** `client.wait` GETs `/openapi/v2/tasks/:id` until the mesh is ready.
 
 ```python
-model = client.wait("image-to-3d", model_id, label="model")
-client.download(model["thumbnail_url"], output / "low-poly-prop-thumbnail.png")
+model = client.wait(model_id, label="model")
+client.download(model["output"]["thumbnail_url"], output / "low-poly-prop-thumbnail.png")
 ```
 
-3. **Retexture it from the prompt.** `client.create` POSTs to `/openapi/v1/retexture` with `input_task_id` pointing at the model task, so the mesh never leaves Meshy, plus the style prompt and PBR maps turned on.
+3. **Retexture it from the prompt.** `client.create` POSTs to `/openapi/v2/retexture` with `input_task_id` pointing at the model task, so the mesh never leaves Meshy, plus Meshy 7 as the texture model, the style prompt and PBR maps turned on.
 
 ```python
 retexture_id = client.create(
     "retexture",
     {
         "input_task_id": model_id,
-        "ai_model": "meshy-7",
-        "text_style_prompt": state["prompt"],
-        "enable_original_uv": False,
+        "texture_model": "meshy-7",
+        "texture_prompt": state["prompt"],
+        "uv_mode": "regenerate",
         "enable_pbr": True,
         "target_formats": ["glb"],
     },
 )
 ```
 
-   `enable_original_uv` is `False` because the gray oak has no UV layout to keep, so Meshy unwraps the mesh itself. Retexturing the same oak task with `True` produced the same 1,262-vertex unwrap, so on this input the value makes no difference. Set it to `True` for a model that already has a layout worth keeping, such as a textured Meshy model.
+   `uv_mode` is `"regenerate"` because the gray oak has no UV layout to keep, so Meshy unwraps the mesh itself. A model with no UVs gets new ones in every mode, so on this input the value makes no difference. For a model that already has a layout worth keeping, such as a textured Meshy model, use `"auto"`, the default, which keeps usable UVs, or `"preserve"`.
 
-4. **Download the model, the preview and the texture maps.** The task lists the maps under `texture_urls`, one object per material.
+4. **Download the model, the preview and the texture maps.** The task lists the maps under `output.texture_urls`, one object per material.
 
 ```python
-task = client.wait("retexture", retexture_id, label="retexture")
-client.download(task["model_urls"]["glb"], output / "restyled-prop.glb")
-client.download(task["thumbnail_url"], output / "restyled-prop-thumbnail.png")
-textures = task["texture_urls"][0]
+task = client.wait(retexture_id, label="retexture")
+client.download(task["output"]["model_urls"]["glb"], output / "restyled-prop.glb")
+client.download(task["output"]["thumbnail_url"], output / "restyled-prop-thumbnail.png")
+textures = task["output"]["texture_urls"][0]
 client.download(textures["base_color"], output / "base-color.png")
 client.download(textures["metallic"], output / "metallic.png")
 client.download(textures["roughness"], output / "roughness.png")
@@ -290,16 +289,15 @@ The model stage took about 3 seconds and the retexture stage 42–45 seconds; ea
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`model_type`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"smart-topology"` | Builds the mesh directly at the face count, as cookbook 02 does |
-| [`ai_model`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"meshy-t2"` | The Smart Topology model of cookbook 02, and the one an omitted `ai_model` ran when the results on this page were recorded. `"meshy-t2.5"`, the default when `ai_model` is omitted, accepts 100 to 30,000 faces but takes longer |
-| [`target_polycount`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `1000` | The target face count, from 100 to 15,000 for `meshy-t2` |
-| [`should_texture`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `false` | The retexture stage does the texturing; leaving it off keeps the model stage at 5 credits and a few seconds |
-| [`ai_model`](https://docs.meshy.ai/en/api/retexture#create-a-retexture-task) (retexture) | `"meshy-7"` | Meshy 7, the texture model the endpoint runs when `ai_model` is omitted, now and when the results on this page were recorded. It is also the only model that accepts `multiview_image_urls` |
-| [`input_task_id`](https://docs.meshy.ai/en/api/retexture#create-a-retexture-task) (retexture) | the image-to-3d task ID | Chains the two tasks inside Meshy. To retexture a GLB you already have, send `model_url` with a public URL or a data URI instead |
-| [`text_style_prompt`](https://docs.meshy.ai/en/api/retexture#create-a-retexture-task) | the prompt | Up to 800 characters. Send `image_style_url` with a picture instead to match a reference image, or `multiview_image_urls` with up to four views, which needs the `meshy-7` model this recipe sets |
-| [`enable_original_uv`](https://docs.meshy.ai/en/api/retexture#create-a-retexture-task) | `false` | The gray oak has no UV layout, so Meshy unwraps one. `true` keeps the layout of a model that has one |
-| [`enable_pbr`](https://docs.meshy.ai/en/api/retexture#create-a-retexture-task) | `true` | Adds the metallic, roughness and normal maps. Off, the task returns the base color texture only |
-| [`texture_resolution`](https://docs.meshy.ai/en/api/retexture#create-a-retexture-task) | omitted (`2k`) | `4k` costs the same 10 credits; `8k` costs 15 |
-| [`target_formats`](https://docs.meshy.ai/en/api/retexture#create-a-retexture-task) | `["glb"]` | Add `"fbx"` for Unity or Unreal, or `"usdz"` for Apple AR Quick Look |
+| [`ai_model`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"meshy-t2"` | Meshy T2, the Smart Topology model of cookbook 02, which builds the mesh directly at the face count, and the model of the results on this page. `"meshy-t2.5"` accepts 100 to 30,000 faces but takes longer |
+| [`target_polycount`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `1000` | The target face count, from 100 to 15,000 for `meshy-t2` |
+| [`should_texture`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `false` | The retexture stage does the texturing; leaving it off keeps the model stage at 5 credits and a few seconds |
+| [`texture_model`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) (retexture) | `"meshy-7"` | Meshy 7, the texture model of the results on this page, and the one that takes a text prompt, PBR maps and 4K or 8K textures. Retexture has no default texture model. `"meshy-n1"` paints stylized color from reference images only, as in the [style-matched prop recipe](../14-image-to-style-matched-prop/); see [texture models](https://docs.meshy.ai/en/api/v2/models#texture-models) |
+| [`input_task_id`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) (retexture) | the image-to-3d task ID | Chains the two tasks inside Meshy. To retexture a GLB you already have, send `model_url` with a public URL or a data URI instead |
+| [`texture_prompt`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) | the prompt | Up to 800 characters. Send `texture_image_url` with a picture instead to match a reference image, or `multiview_image_urls` with up to four views of the object, front first. Send exactly one of the three |
+| [`uv_mode`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) | `"regenerate"` | The gray oak has no UV layout, so Meshy unwraps one. `"auto"`, the default, keeps the layout of a model that has usable UVs, and `"preserve"` always keeps it |
+| [`enable_pbr`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) | `true` | Adds the metallic, roughness and normal maps. Off, the task returns the base color texture only |
+| [`texture_resolution`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) | omitted (`2k`) | `4k` costs the same 10 credits; `8k` costs 15 |
+| [`target_formats`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) | `["glb"]` | Add `"fbx"` for Unity or Unreal, or `"usdz"` for Apple AR Quick Look |
 
-`ai_model` is set on both stages to the models an omitted value ran when the results on this page were recorded, so the recipe keeps running them when the API defaults change.
+The model stage names Meshy T2 in `ai_model` and the retexture stage names Meshy 7 in `texture_model`, the models of the results on this page, so the recipe keeps running them when the API defaults change.

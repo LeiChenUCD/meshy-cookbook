@@ -20,21 +20,26 @@ MODEL_PAYLOAD = {"should_texture": False, "target_formats": ["glb"]}
 CHECK_PAYLOAD = {"input_task_id": "model-id"}
 SPLIT_PAYLOAD = {"input_task_id": "model-id", "target_formats": ["glb", "3mf"], "layout": "on_plate"}
 PRINTABILITY = {
-    "_version": "v1", "status": "warning", "issue_count": 1, "error_count": 0, "warning_count": 1,
+    "status": "warning", "issue_count": 1, "error_count": 0, "warning_count": 1,
     "metrics": {"is_watertight": True, "volume": 1.25, "non_manifold_edges": 0, "degenerate_faces": 12, "holes": 0},
+    "intended_print": {"printer_type": "fdm", "height_mm": 150, "longest_side_mm": 150, "wall_thickness_mm": 1, "dimensions_mm": [92.4, 61.2, 150]},
+    "thin_walls": {"thin_area_ratio": 0.01, "has_thin_walls": True, "status": "healthy"},
+    "evaluated_at": 1790640085228,
 }
 IDS = {"image-to-3d": "model-id", "print/analyze": "check-id", "print/split": "split-id"}
 
 
-def task(endpoint, task_id):
-    base = {"id": task_id, "status": "SUCCEEDED", "progress": 100, "consumed_credits": 0}
-    if endpoint == "image-to-3d":
-        base.update(consumed_credits=20, model_urls={"glb": "https://example.invalid/model.glb?signature=private"}, thumbnail_url="https://example.invalid/preview")
-    elif endpoint == "print/analyze":
-        base.update(printability=PRINTABILITY)
+def task(task_id, label=""):
+    base = {"id": task_id, "status": "SUCCEEDED", "progress": 100, "consumed_credits": 0, "task_error": None}
+    if task_id == "model-id":
+        base.update(type="image-to-3d", consumed_credits=20, output={
+            "model_urls": {"glb": "https://example.invalid/model.glb?signature=private"}, "thumbnail_url": "https://example.invalid/preview"})
+    elif task_id == "check-id":
+        base.update(type="print-analyze", output={"printability": PRINTABILITY})
     else:
-        base.update(consumed_credits=10, part_count=5, thumbnail_url="https://example.invalid/plate",
-                    model_urls={"glb": "https://example.invalid/parts.glb", "3mf": "https://example.invalid/parts.3mf?signature=private"})
+        base.update(type="print-split", consumed_credits=10, output={
+            "part_count": 5, "thumbnail_url": "https://example.invalid/plate",
+            "model_urls": {"glb": "https://example.invalid/parts.glb", "3mf": "https://example.invalid/parts.3mf?signature=private"}})
     return base
 
 
@@ -45,7 +50,7 @@ class PrintablePartsTests(unittest.TestCase):
         self.output = Path(self.directory.name)
         self.client = MagicMock()
         self.client.create.side_effect = lambda endpoint, payload: IDS[endpoint]
-        self.client.wait.side_effect = lambda endpoint, task_id, label="": task(endpoint, task_id)
+        self.client.wait.side_effect = task
 
     def state(self, model="model-id", split="split-id", **changes):
         state = {"version": 1, "image": str(recipe.SAMPLE), "model_task_id": model, "split_task_id": split, "creating": None}
@@ -86,7 +91,7 @@ class PrintablePartsTests(unittest.TestCase):
         with patch("builtins.print") as print_output:
             recipe.run(resume=True, output=self.output, client=self.client)
         self.client.create.assert_not_called()
-        self.client.wait.assert_called_once_with("print/split", "split-id", label="split")
+        self.client.wait.assert_called_once_with("split-id", label="split")
         self.assertIn("10 split credits; model stage excluded", print_output.call_args.args[0])
         self.assertFalse((self.output / "printability.json").exists())
 
@@ -105,10 +110,10 @@ class PrintablePartsTests(unittest.TestCase):
         self.assertEqual((state["model_task_id"], state["creating"]), ("model-id", None))
 
     def test_interrupt_during_the_check_resumes_without_a_second_model_task(self):
-        self.client.wait.side_effect = lambda endpoint, task_id, label="": (_ for _ in ()).throw(KeyboardInterrupt) if endpoint == "print/analyze" else task(endpoint, task_id)
+        self.client.wait.side_effect = lambda task_id, label="": (_ for _ in ()).throw(KeyboardInterrupt) if task_id == "check-id" else task(task_id)
         with self.assertRaises(KeyboardInterrupt):
             recipe.run(output=self.output, client=self.client)
-        self.client.wait.side_effect = lambda endpoint, task_id, label="": task(endpoint, task_id)
+        self.client.wait.side_effect = task
         with patch("builtins.print"):
             recipe.run(resume=True, output=self.output, client=self.client)
         self.assertEqual([call.args[0] for call in self.client.create.call_args_list], ["image-to-3d", "print/analyze", "print/analyze", "print/split"])

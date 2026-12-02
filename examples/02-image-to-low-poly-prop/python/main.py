@@ -25,14 +25,13 @@ task_id = client.create(
     "image-to-3d",
     {
         "image_url": image_url,
-        "model_type": "smart-topology",
         "ai_model": "meshy-t2",
         "target_polycount": POLYCOUNT,
         "should_texture": False,
         "target_formats": ["glb"],
     },
 )
-task = client.wait("image-to-3d", task_id)
-client.download(task["model_urls"]["glb"], OUTPUT / "low-poly-prop.glb")
-client.download(task["thumbnail_url"], OUTPUT / "low-poly-prop-thumbnail.png")
+task = client.wait(task_id)
+client.download(task["output"]["model_urls"]["glb"], OUTPUT / "low-poly-prop.glb")
+client.download(task["output"]["thumbnail_url"], OUTPUT / "low-poly-prop-thumbnail.png")
 print(f"Done: {OUTPUT / 'low-poly-prop.glb'}  ({task['consumed_credits']} credits)")

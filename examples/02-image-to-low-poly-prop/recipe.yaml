@@ -23,8 +23,8 @@ outputs:
 - glb
 endpoints:
 - image-to-3d
-model_policy: model_type is smart-topology and ai_model is pinned to meshy-t2, the
-  model the sample results were recorded with. An omitted ai_model now runs meshy-t2.5.
+model_policy: ai_model is pinned to meshy-t2, the Smart Topology model the sample
+  results were recorded with. The mesh is untextured, so no texture_model is sent.
 languages:
   python:
     runtime: Python 3.10+

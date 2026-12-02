@@ -116,7 +116,7 @@ This stage takes about 15 seconds. Meshy takes the textured chest it just built,
 1. **Reads the texture through the mesh.** Every point on the surface gets the color the base color texture gives it.
 2. **Chooses the palette.** It picks the four colors that cover the most surface. For the chest that is a dark oak, a near-black iron, a pale tan for the barnacles and the worn wood, and a mid brown. The brass padlock covers too little surface to get a color of its own at four colors, so it takes the nearest one.
 3. **Assigns every triangle a color.** In the realistic style a triangle that spans two colors is split so each part keeps its own. In the cartoon style each triangle gets one color.
-4. **Writes the 3MF.** The file is a Bambu Studio project: one object on the build plate, the flat surface a printer prints on, with four filaments in the palette colors, one per print color. The chest is scaled to stand 75 mm tall; you can scale it in the slicer.
+4. **Writes the 3MF.** The file is a Bambu Studio project: one object on the build plate, the flat surface a printer prints on, with four filaments in the palette colors, one per print color. The chest is scaled down so its longest side is 150 mm; you can scale it in the slicer.
 
 | The print file in the realistic style, drawn from the actual 3MF: every triangle in the color the file assigns to it |
 |---|
@@ -142,7 +142,7 @@ You don't need to install anything to take a first look at the model. Open the [
 Help me open output/multi-color-print.3mf in Bambu Studio or OrcaSlicer so I can see the chest in its four print colors and the filament list. If neither is installed, help me install one of them. Then open output/textured-model.glb in a free GLB viewer next to it so I can compare the print colors with the model's own colors.
 ```
 
-Check four things before you print. First, the filaments: the project lists four, each in a palette color, so match each one to a spool you have loaded, darkest to lightest. Second, the size: the chest arrives 75 mm tall. To print larger or smaller, scale it in the slicer; a bigger chest takes longer and uses more filament. Third, the color boundaries: rotate the chest and look at the straps, the rivets and the padlock. Speckles on the planks are the realistic style doing its job; a strap that is half black and half brown is where the palette ran out of colors, and [Parameters worth changing](#parameters-worth-changing) shows how to ask for more. Fourth, the prime tower: the slicer adds a small tower beside the chest where the printer purges filament at each color change. It is part of every multi-color print, not a mistake. Bambu Studio also warns that a model of more than a million triangles is slow to slice; it slices anyway. Then slice as you would any model and print.
+Check four things before you print. First, the filaments: the project lists four, each in a palette color, so match each one to a spool you have loaded, darkest to lightest. Second, the size: the chest arrives 150 mm on its longest side. To print larger or smaller, scale it in the slicer; a bigger chest takes longer and uses more filament. Third, the color boundaries: rotate the chest and look at the straps, the rivets and the padlock. Speckles on the planks are the realistic style doing its job; a strap that is half black and half brown is where the palette ran out of colors, and [Parameters worth changing](#parameters-worth-changing) shows how to ask for more. Fourth, the prime tower: the slicer adds a small tower beside the chest where the printer purges filament at each color change. It is part of every multi-color print, not a mistake. Bambu Studio also warns that a model of more than a million triangles is slow to slice; it slices anyway. Then slice as you would any model and print.
 
 What comes next depends on what you want:
 
@@ -173,12 +173,12 @@ Save a copy of your first result before generating another version. Changing the
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`, then `POST /openapi/v1/print/multi-color` → `GET /openapi/v1/print/multi-color/:id`\
+**Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/print/multi-color` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
 **Last verified run measurements:** September 27, 2026 · [Sample result](sample-result.json)
 
-The Multi-Color Print endpoint converts the model of a finished Meshy task, or a GLB or FBX you supply, into a 3MF in which every triangle is assigned one of up to 16 palette colors, in a realistic or a cartoon style. This recipe builds its input with the textured image-to-3d request of the [character recipe](../01-image-to-3d-character/) minus the PBR maps, chains the two tasks with `input_task_id`, and downloads the textured GLB as well as the 3MF. The model never leaves Meshy between the stages.
+The Multi-Color Print endpoint converts the model of a finished Meshy task, or a GLB or FBX you supply, into a 3MF in which every triangle is assigned one of up to 16 palette colors, in a realistic or a cartoon style. This recipe builds its input with the textured image-to-3d request of the [character recipe](../01-image-to-3d-character/), painted by Meshy 7 (`texture_model: "meshy-7"`) minus the PBR maps, chains the two tasks with `input_task_id`, and downloads the textured GLB as well as the 3MF. The model never leaves Meshy between the stages.
 
 ## Run it
 
@@ -238,9 +238,9 @@ If execution stops while a create request is in flight, the checkpoint may conta
 
 ## How it works
 
-The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each stage and skip creation when resuming a saved task.
+The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each stage and skip creation when resuming a saved task. The shared client sends every request to `/openapi/v2` and reads every task from `GET /openapi/v2/tasks/:id`, with the results under `output`.
 
-1. **Build the textured model.** `client.create` POSTs the chest image to `/openapi/v1/image-to-3d` as a textured task without PBR maps.
+1. **Build the textured model.** `client.create` POSTs the chest image to `/openapi/v2/image-to-3d` as a textured task without PBR maps, painted by Meshy 7.
 
 ```python
 model_id = client.create(
@@ -248,6 +248,7 @@ model_id = client.create(
     {
         "image_url": image_url,
         "should_texture": True,
+        "texture_model": "meshy-7",
         "enable_pbr": False,
         "target_formats": ["glb"],
     },
@@ -256,15 +257,15 @@ model_id = client.create(
 
    The conversion reads only the base color texture, so the metallic, roughness and normal maps would add nothing to the print.
 
-2. **Wait for it and save the model.** `client.wait` GETs `/openapi/v1/image-to-3d/:id` until the model is ready.
+2. **Wait for it and save the model.** `client.wait` GETs `/openapi/v2/tasks/:id` until the model is ready.
 
 ```python
-model = client.wait("image-to-3d", model_id, label="model")
-client.download(model["model_urls"]["glb"], output / "textured-model.glb")
-client.download(model["thumbnail_url"], output / "textured-model-thumbnail.png")
+model = client.wait(model_id, label="model")
+client.download(model["output"]["model_urls"]["glb"], output / "textured-model.glb")
+client.download(model["output"]["thumbnail_url"], output / "textured-model-thumbnail.png")
 ```
 
-3. **Convert it.** `client.create` POSTs to `/openapi/v1/print/multi-color` with `input_task_id` pointing at the model task, so the model never leaves Meshy, plus the palette size and the style.
+3. **Convert it.** `client.create` POSTs to `/openapi/v2/print/multi-color` with `input_task_id` pointing at the model task, so the model never leaves Meshy, plus the palette size and the style.
 
 ```python
 print_id = client.create(
@@ -277,11 +278,11 @@ print_id = client.create(
 )
 ```
 
-4. **Download the print file.** The task lists the file under `model_urls` as `3mf` and nothing else: a print task has no thumbnail.
+4. **Download the print file.** The task's `output` lists the file under `model_urls` as `3mf` and nothing else: a print task has no thumbnail.
 
 ```python
-task = client.wait("print/multi-color", print_id, label="print")
-client.download(task["model_urls"]["3mf"], output / "multi-color-print.3mf")
+task = client.wait(print_id, label="print")
+client.download(task["output"]["model_urls"]["3mf"], output / "multi-color-print.3mf")
 ```
 
 ## What you get
@@ -311,11 +312,12 @@ The two palettes are the same four colors within a few shades, chosen independen
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`should_texture`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `true` | The conversion needs a base color texture; an untextured task is refused with `400` before anything is charged |
-| [`enable_pbr`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `false` | Only the base color reaches the print. Set it to `true`, at no extra credits, if you also want the GLB for a viewer |
-| [`input_task_id`](https://docs.meshy.ai/en/api/multi-color-print#create-a-multi-color-3d-print-task) (print/multi-color) | the image-to-3d task ID | A succeeded image-to-3d, multi-image-to-3d, text-to-3d, remesh or retexture task. To convert a file you already have, send `model_url` instead: a public URL of a GLB or FBX, or a data URI of a GLB (`data:model/gltf-binary;base64,...`). An FBX must be a URL |
-| [`max_colors`](https://docs.meshy.ai/en/api/multi-color-print#create-a-multi-color-3d-print-task) | `4` | The palette size, 1 to 16. Four matches a four-slot multi-material unit; more colors give small details such as the brass padlock a filament of their own, at the cost of a spool per color and more filament changes |
-| [`style`](https://docs.meshy.ai/en/api/multi-color-print#create-a-multi-color-3d-print-task) | `"realistic"` | Samples the texture across each triangle. `"cartoon"` flattens the colors into uniform regions, gives a smaller file, and also accepts models colored per vertex rather than by a texture |
-| [`printer_brand`](https://docs.meshy.ai/en/api/multi-color-print#create-a-multi-color-3d-print-task) | omitted (`"bambu"`) | Writes a Bambu Lab X1 Carbon preset into the 3MF. `"prusa"`, `"creality"`, `"elegoo"`, `"anycubic"`, `"flashforge"`, `"qidi"`, `"snapmaker"` or `"ankermake"` write that brand's default printer, filament and process preset instead, at no extra cost. Set it when you convert; changing it later means a new conversion |
+| [`should_texture`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `true` | The conversion needs a base color texture; an untextured task is refused with `400` before anything is charged |
+| [`texture_model`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `"meshy-7"` | Meshy 7 paints the base color the palette is chosen from, and separates colors well for a print. `"meshy-n1"` paints clean, stylized color from the image instead, at 2K and without PBR maps, for the same credits. Required on a textured request |
+| [`enable_pbr`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `false` | Only the base color reaches the print. Set it to `true`, at no extra credits, if you also want the GLB for a viewer |
+| [`input_task_id`](https://docs.meshy.ai/en/api/v2/multi-color-print#create-a-multi-color-print-task) (print/multi-color) | the image-to-3d task ID | A succeeded image-to-3d, multi-image-to-3d, text-to-3d, remesh or retexture task. To convert a file you already have, send `model_url` instead: a public URL of a GLB or FBX, or a data URI of a GLB (`data:model/gltf-binary;base64,...`). An FBX must be a URL |
+| [`max_colors`](https://docs.meshy.ai/en/api/v2/multi-color-print#create-a-multi-color-print-task) | `4` | The palette size, 1 to 16. Four matches a four-slot multi-material unit; more colors give small details such as the brass padlock a filament of their own, at the cost of a spool per color and more filament changes |
+| [`style`](https://docs.meshy.ai/en/api/v2/multi-color-print#create-a-multi-color-print-task) | `"realistic"` | Samples the texture across each triangle. `"cartoon"` flattens the colors into uniform regions, gives a smaller file, and also accepts models colored per vertex rather than by a texture |
+| [`printer_brand`](https://docs.meshy.ai/en/api/v2/multi-color-print#create-a-multi-color-print-task) | omitted (`"bambu"`) | Writes a Bambu Lab X1 Carbon preset into the 3MF. `"prusa"`, `"creality"`, `"elegoo"`, `"anycubic"`, `"flashforge"`, `"qidi"`, `"snapmaker"` or `"ankermake"` write that brand's default printer, filament and process preset instead, at no extra cost. Set it when you convert; changing it later means a new conversion |
 
 `ai_model` is omitted on the model stage, so it follows the API's current default; the Multi-Color Print endpoint has no model selection.

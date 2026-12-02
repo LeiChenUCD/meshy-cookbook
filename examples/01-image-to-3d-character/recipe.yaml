@@ -24,7 +24,7 @@ outputs:
 endpoints:
 - image-to-3d
 model_policy: Standard image-to-3d omits ai_model, so it follows the current latest
-  model.
+  model, and textures with texture_model meshy-7.
 languages:
   python:
     runtime: Python 3.10+

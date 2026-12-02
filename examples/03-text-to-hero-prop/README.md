@@ -142,12 +142,12 @@ Save a copy of your first result before generating another version. Changing the
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/text-to-image` → `GET /openapi/v1/text-to-image/:id`, then `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`\
+**Endpoints:** `POST /openapi/v2/text-to-image` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
 **Last verified run measurements:** September 21, 2026 · [Sample result](sample-result.json)
 
-The workflow chains `text-to-image` into `image-to-3d` using `input_task_id`. Use the [character recipe](../01-image-to-3d-character/) if you already have an image.
+The workflow chains `text-to-image` into `image-to-3d` using `input_task_id`. The shared client sends every request to `/openapi/v2` and reads every task from `GET /openapi/v2/tasks/:id`, with the results under `output`. Use the [character recipe](../01-image-to-3d-character/) if you already have an image.
 
 ## Run it
 
@@ -197,7 +197,7 @@ If execution stops while a create request is in flight, the checkpoint may conta
 
 The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each stage and skip creation when resuming a saved task.
 
-1. **Generate the concept image from the prompt.** `client.create` POSTs the prompt to `/openapi/v1/text-to-image` with GPT Image 2.5 Sunburst and `remove_background` set.
+1. **Generate the concept image from the prompt.** `client.create` POSTs the prompt to `/openapi/v2/text-to-image` with GPT Image 2.5 Sunburst and a transparent `background`.
 
 ```python
 concept_id = client.create(
@@ -205,23 +205,23 @@ concept_id = client.create(
     {
         "ai_model": "gpt-image-2-5-sunburst",
         "prompt": state["prompt"],
-        "remove_background": True,
+        "background": "transparent",
     },
 )
 ```
 
-   `remove_background` returns the chest as a transparent cut-out, and the three-quarter view asked for in the default prompt shows the 3D stage two sides of it instead of one.
+   `background: "transparent"`, the default, returns the chest as a cut-out with no background, and the three-quarter view asked for in the default prompt shows the 3D stage two sides of it instead of one.
 
-2. **Save the completed concept image.** `client.wait` GETs `/openapi/v1/text-to-image/:id` until the image is ready, then `client.download` saves it.
+2. **Save the completed concept image.** `client.wait` GETs `/openapi/v2/tasks/:id` until the image is ready, then `client.download` saves it from `output.image_urls`.
 
 ```python
-concept = client.wait("text-to-image", concept_id)
-client.download(concept["image_urls"][0], output / "hero-prop-concept.png")
+concept = client.wait(concept_id)
+client.download(concept["output"]["image_urls"][0], output / "hero-prop-concept.png")
 ```
 
    Leave `generate_multi_view` off: this workflow requires a concept task that produces one image.
 
-3. **Chain the image into an Ultra 4K image-to-3d task.** `client.create` POSTs to `/openapi/v1/image-to-3d` with `input_task_id` pointing at the text-to-image task, so the image never leaves Meshy, and with `ai_model` set to `meshy-7.1`, which `geometry_resolution: "4k"` requires.
+3. **Chain the image into an Ultra 4K image-to-3d task.** `client.create` POSTs to `/openapi/v2/image-to-3d` with `input_task_id` pointing at the text-to-image task, so the image never leaves Meshy, with `ai_model` set to `meshy-7.1`, which `geometry_resolution: "4k"` requires, and with Meshy 7 as the `texture_model`.
 
 ```python
 task_id = client.create(
@@ -231,6 +231,7 @@ task_id = client.create(
         "input_task_id": concept_id,
         "geometry_resolution": "4k",
         "should_texture": True,
+        "texture_model": "meshy-7",
         "enable_pbr": True,
         "texture_resolution": "4k",
         "target_formats": ["glb"],
@@ -243,9 +244,9 @@ task_id = client.create(
 4. **Download the completed GLB and thumbnail.** Wait for the model task to finish, then save both files.
 
 ```python
-task = client.wait("image-to-3d", task_id)
-client.download(task["model_urls"]["glb"], output / "hero-prop.glb")
-client.download(task["thumbnail_url"], output / "hero-prop-thumbnail.png")
+task = client.wait(task_id)
+client.download(task["output"]["model_urls"]["glb"], output / "hero-prop.glb")
+client.download(task["output"]["thumbnail_url"], output / "hero-prop-thumbnail.png")
 ```
 
    The output is a dense mesh with large textures. Reduce geometry and texture size before using it in a real-time scene.
@@ -254,15 +255,16 @@ client.download(task["thumbnail_url"], output / "hero-prop-thumbnail.png")
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`ai_model`](https://docs.meshy.ai/en/api/text-to-image#create-a-text-to-image-task) (text-to-image) | `"gpt-image-2-5-sunburst"` | 9 credits per image. `"nano-banana"` costs 3 and is fine for a first look |
-| [`ai_model`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"meshy-7.1"` | Meshy 7.1, which `geometry_resolution: "4k"` requires and the recorded runs used. Set here so the request stays valid if the API default moves |
-| [`prompt`](https://docs.meshy.ai/en/api/text-to-image#create-a-text-to-image-task) | `state["prompt"]` | Name the prop, list its materials, and ask for a three-quarter view. Leave the background to the next parameter |
-| [`remove_background`](https://docs.meshy.ai/en/api/text-to-image#create-a-text-to-image-task) | `true` | Returns a transparent PNG of just the prop, so the 3D stage gets a clean cut-out |
-| [`input_task_id`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | the text-to-image task id | Chains the two tasks inside Meshy. Swap in `image_url` with a data URI of your own PNG to skip the prompt stage, as the [character recipe](../01-image-to-3d-character/) does |
-| [`geometry_resolution`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `"4k"` | Controls geometry detail: `standard`, `2k`, or `4k`. Either Ultra setting adds an estimated 5 credits. `4k` requires `ai_model: "meshy-7.1"` and a single input image; `2k` works with any Meshy 7 model, `latest` included. |
-| [`should_texture`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `true` | You want a textured model, not a gray mesh. For geometry only, set it and `enable_pbr` to `false`, which drops the task to 25 credits with Ultra; `enable_pbr: true` without textures returns `400` |
-| [`enable_pbr`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `true` | Adds metallic, roughness and normal maps that Blender wires into the Principled BSDF on import. Needs `should_texture: true` |
-| [`texture_resolution`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `"4k"` | Sets texture resolution. 4K uses the same credit cost as 2K; 8K adds an estimated 5 credits. Larger textures increase file size. |
-| [`target_formats`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `["glb"]` | Add `"fbx"` for Unity or Unreal |
+| [`ai_model`](https://docs.meshy.ai/en/api/v2/text-to-image#create-a-text-to-image-task) (text-to-image) | `"gpt-image-2-5-sunburst"` | 9 credits per image. `"nano-banana"` costs 3 and is fine for a first look |
+| [`ai_model`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"meshy-7.1"` | Meshy 7.1, which `geometry_resolution: "4k"` requires and the recorded runs used. Set here so the request stays valid if the API default moves |
+| [`prompt`](https://docs.meshy.ai/en/api/v2/text-to-image#create-a-text-to-image-task) | `state["prompt"]` | Name the prop, list its materials, and ask for a three-quarter view. Leave the background to the next parameter |
+| [`background`](https://docs.meshy.ai/en/api/v2/text-to-image#create-a-text-to-image-task) | `"transparent"` | The default, written out: Meshy removes the background and returns a transparent PNG of just the prop, so the 3D stage gets a clean cut-out. `"opaque"` keeps the generated background |
+| [`input_task_id`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | the text-to-image task id | Chains the two tasks inside Meshy. Swap in `image_url` with a data URI of your own PNG to skip the prompt stage, as the [character recipe](../01-image-to-3d-character/) does |
+| [`geometry_resolution`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `"4k"` | Controls geometry detail: `standard`, `2k`, or `4k`. Either Ultra setting adds an estimated 5 credits. Both need Meshy 7.1 (`"meshy-7.1"` or `"latest"`), and `4k` needs a single input image. |
+| [`should_texture`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `true` | You want a textured model, not a gray mesh. For geometry only, set it to `false`, which drops the task to 25 credits with Ultra; Meshy then ignores `texture_model` and the other texture settings |
+| [`texture_model`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `"meshy-7"` | Required for a textured model. Meshy 7 is the texture model for PBR maps and 4K or 8K textures; `"meshy-n1"` and `"meshy-6-lite"` make 2K textures only. [Compare them](https://docs.meshy.ai/en/api/v2/models#texture-models). The price is the same for each |
+| [`enable_pbr`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `true` | Adds metallic, roughness and normal maps that Blender wires into the Principled BSDF on import. Needs `should_texture: true` |
+| [`texture_resolution`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `"4k"` | Sets texture resolution. 4K uses the same credit cost as 2K; 8K adds an estimated 5 credits. Both need `texture_model: "meshy-7"`. Larger textures increase file size. |
+| [`target_formats`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `["glb"]` | Add `"fbx"` for Unity or Unreal |
 
 The 3D task sets `ai_model` to `"meshy-7.1"`, the model of the recorded runs, so it keeps running that model and stays valid with `geometry_resolution: "4k"` if the API default changes.

@@ -128,6 +128,7 @@ def run(
                     "should_remesh": True,
                     "target_polycount": 15000,
                     "should_texture": True,
+                    "texture_model": "meshy-7",
                     "enable_pbr": False,
                     "target_formats": ["glb"],
                 },
@@ -137,8 +138,8 @@ def run(
     model = None
     rig_id = state["rig_task_id"]
     if rig_id is None:
-        model = client.wait("image-to-3d", model_id, label="model")
-        client.download(model["thumbnail_url"], output / "character-thumbnail.png")
+        model = client.wait(model_id, label="model")
+        client.download(model["output"]["thumbnail_url"], output / "character-thumbnail.png")
         with creating(checkpoint, state, "rig"):
             rig_id = client.create(
                 "rigging",
@@ -152,7 +153,7 @@ def run(
     rig = None
     animation_id = state["animation_task_id"]
     if animation_id is None:
-        rig = client.wait("rigging", rig_id, label="rig")
+        rig = client.wait(rig_id, label="rig")
         with creating(checkpoint, state, "animation"):
             animation_id = client.create(
                 "animations",
@@ -163,8 +164,8 @@ def run(
             )
         state.update(animation_task_id=animation_id, creating=None)
         save_state(checkpoint, state)
-    animation = client.wait("animations", animation_id, label="animation")
-    result = animation["result"]
+    animation = client.wait(animation_id, label="animation")
+    result = animation["output"]
     client.download(result["animation_glb_url"], output / "animated-character.glb")
     if model is not None:
         credits = f"{model['consumed_credits'] + rig['consumed_credits'] + animation['consumed_credits']} credits total"

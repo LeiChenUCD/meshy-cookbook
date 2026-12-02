@@ -16,14 +16,16 @@ spec = importlib.util.spec_from_file_location("simplified", ROOT / "examples/08-
 recipe = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recipe)
 
-MODEL_PAYLOAD = {"should_texture": True, "enable_pbr": True, "target_formats": ["glb"]}
+MODEL_PAYLOAD = {"should_texture": True, "texture_model": "meshy-7", "enable_pbr": True, "target_formats": ["glb"]}
 REMESH_PAYLOAD = {"input_task_id": "model-id", "topology": "quad", "target_polycount": 20000, "target_formats": ["glb", "fbx"]}
 
 
-def task(endpoint, task_id):
-    return {"id": task_id, "status": "SUCCEEDED", "progress": 100, "consumed_credits": 5 if endpoint == "remesh" else 30,
-            "model_urls": {"glb": "https://example.invalid/model.glb?signature=private", "fbx": "https://example.invalid/model.fbx"},
-            "thumbnail_url": "https://example.invalid/preview"}
+def task(task_id, label=""):
+    remesh = task_id == "remesh-id"
+    return {"id": task_id, "type": "remesh" if remesh else "image-to-3d", "status": "SUCCEEDED", "progress": 100,
+            "consumed_credits": 5 if remesh else 30, "task_error": None,
+            "output": {"model_urls": {"glb": "https://example.invalid/model.glb?signature=private", "fbx": "https://example.invalid/model.fbx"},
+                       "thumbnail_url": "https://example.invalid/preview", "texture_urls": []}}
 
 
 class SimplifiedPropTests(unittest.TestCase):
@@ -33,7 +35,7 @@ class SimplifiedPropTests(unittest.TestCase):
         self.output = Path(self.directory.name)
         self.client = MagicMock()
         self.client.create.side_effect = ["model-id", "remesh-id"]
-        self.client.wait.side_effect = lambda endpoint, task_id, label="": task(endpoint, task_id)
+        self.client.wait.side_effect = task
 
     def state(self, model="model-id", remesh="remesh-id", **changes):
         state = {"version": 1, "image": str(recipe.SAMPLE_IMAGE), "polycount": 20000, "model_task_id": model, "remesh_task_id": remesh, "creating": None}
@@ -72,7 +74,7 @@ class SimplifiedPropTests(unittest.TestCase):
         with patch("builtins.print") as print_output:
             recipe.run(resume=True, output=self.output, client=self.client)
         self.client.create.assert_not_called()
-        self.client.wait.assert_called_once_with("remesh", "remesh-id", label="remesh")
+        self.client.wait.assert_called_once_with("remesh-id", label="remesh")
         self.assertIn("5 remesh credits; model stage excluded", print_output.call_args.args[0])
 
     def test_resume_model_creates_only_remesh(self):

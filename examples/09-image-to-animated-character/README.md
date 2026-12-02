@@ -69,7 +69,7 @@ The recipe uses three actions that cover what a playable character needs first:
 Browse the [Animation Library](https://docs.meshy.ai/en/api/animation-library) to see a looping preview of every action, sorted by category: walking and running, body movements, daily actions, fighting and dancing. Or ask your agent to search it. Listing the library is free; only applying an action costs credits.
 
 ```text
-Without spending any credits, show me what Meshy's animation library offers for cookbook 09. Call GET https://api.meshy.ai/openapi/v1/animations/library with the key from my local .env file, once with search=jump and once with search=attack, and show me the action ids and names it returns as two short tables. Then confirm the three actions the recipe uses by default: Idle (0), Regular Jump (466) and Attack (4).
+Without spending any credits, show me what Meshy's animation library offers for cookbook 09. Call GET https://api.meshy.ai/openapi/v2/animations/library with the key from my local .env file, once with search=jump and once with search=attack, and show me the action ids and names it returns as two short tables. Then confirm the three actions the recipe uses by default: Idle (0), Regular Jump (466) and Attack (4).
 ```
 
 A request takes one to ten actions, each id once, and every action costs 3 credits whether its clip is one second or ten. For this walkthrough, keep the default three. [Try your own idea](#try-your-own-idea) covers choosing other actions once you have seen a full run.
@@ -88,8 +88,8 @@ Expect a quote of about 30 credits to build the model, 5 to rig it and 9 for the
 
 This stage takes about two minutes and repeats the two stages of the [rigged character recipe](../05-image-to-rigged-character/), which explains each of them in detail.
 
-- **Build the model.** About two minutes. Meshy reads the image and builds a complete mesh from it, including the back and sides the picture does not show, then generates its textures: a base color texture plus PBR maps, short for physically based rendering, which tell a viewer how the armor reflects light. The recipe asks for an A-pose, with the arms angled down and away from the body, so the rigger can find shoulders, elbows and hands. It also simplifies the mesh to about 30,000 triangles, the flat polygons a mesh is made of, because the rigger refuses meshes over 300,000.
-- **Rig it.** Under a minute. Meshy places a skeleton of 24 joints inside the mesh in a standard humanoid layout, computes the skin weights, and scales the character to 1.8 meters tall so it stands as tall as a person when it lands in a game engine.
+- **Build the model.** About two minutes. Meshy reads the image and builds a complete mesh from it, including the back and sides the picture does not show, then generates its textures: a base color texture plus PBR maps, short for physically based rendering, which tell a viewer how the armor reflects light. The recipe asks for an A-pose, with the arms angled down and away from the body, so the rigger can find shoulders, elbows and hands. It also simplifies the mesh to about 30,000 triangles, the flat polygons a mesh is made of, because the rigger refuses meshes over 380,000.
+- **Rig it.** Under a minute. Meshy places the Mixamo skeleton, 28 joints in a standard humanoid layout, inside the mesh, computes the skin weights, and scales the character to 1.8 meters tall so it stands as tall as a person when it lands in a game engine.
 
 | The model before rigging, in its A-pose |
 |---|
@@ -97,20 +97,20 @@ This stage takes about two minutes and repeats the two stages of the [rigged cha
 
 As soon as the model is built, the recipe saves this preview as `character-thumbnail.png` in the output folder, and you can open it while the next stages run. Check that the proportions match the drawing and that the arms and legs are distinct from the body: a clear body is what the rigger needs to place the joints, and every clip moves those joints.
 
-One limit to know: the animated files keep only the base color texture. The rigging stage keeps the PBR maps, but the animation stage drops them, so the animated armor loses some of its metal shine.
+The rigging and animation stages keep the textures from this stage, the base color texture and the PBR maps, so the animated armor keeps its metal shine.
 
 ## Step 5: Meshy fits the three clips onto the skeleton
 
 This stage takes under a minute. Meshy takes the rigged character and, for each action you chose:
 
-1. **Retargets the motion.** The library clip was recorded on a reference skeleton. Meshy transfers it onto your character's 24 joints, so the jump lifts your character's legs and the swing moves your character's arms. Fitting a recorded motion onto a different skeleton is called retargeting.
+1. **Retargets the motion.** The library clip was recorded on a reference skeleton. Meshy transfers it onto your character's skeleton, so the jump lifts your character's legs and the swing moves your character's arms. Fitting a recorded motion onto a different skeleton is called retargeting.
 2. **Adds it to the file as a named clip.** The clips keep the order you listed them in, and each is named after its library key: `Idle`, `Regular_Jump` and `Attack`. A game engine shows those names when you wire the clips into a state machine.
 
 | Four moments of each clip, drawn from a real result |
 |---|
 | ![Side view of the skeleton at four moments of each clip: idle, jump and attack](assets/clips.svg) |
 
-The character comes back in two formats, GLB and FBX, and each file holds the mesh, its base color texture, the skeleton and the three clips. Nothing has to be assembled afterwards.
+The character comes back in two formats, GLB and FBX, and each file holds the mesh, its textures, the skeleton and the three clips. Nothing has to be assembled afterwards.
 
 ## Step 6: Play each clip
 
@@ -134,7 +134,7 @@ Watch the elbows, knees and shoulders in each clip. Joints should bend where a p
 |---|---|---|
 | ![The animated character playing the Idle clip](assets/idle.gif) | ![The animated character playing the Regular_Jump clip](assets/jump.gif) | ![The animated character playing the Attack clip](assets/attack.gif) |
 
-Using Unity or Unreal? Import `animated-character.fbx`. Each clip arrives as its own animation clip, named `Idle`, `Regular_Jump` and `Attack`, so you can drop the three into an Animator Controller in Unity or an Animation Blueprint in Unreal and wire the transitions: idle by default, jump on one input, attack on another. The joints use standard names such as `Hips`, `Spine` and `Head`, so the engine can also map the skeleton as humanoid and play its own animations on your character.
+Using Unity or Unreal? Import `animated-character.fbx`. Each clip arrives as its own animation clip, named `Idle`, `Regular_Jump` and `Attack`, so you can drop the three into an Animator Controller in Unity or an Animation Blueprint in Unreal and wire the transitions: idle by default, jump on one input, attack on another. The joints use the Mixamo names, such as `mixamorig:Hips`, `mixamorig:Spine` and `mixamorig:Head`, so the engine can also map the skeleton as humanoid and play its own animations on your character. To rig on your engine's own skeleton instead, set `skeleton_template`; [Parameters worth changing](#parameters-worth-changing) lists the options.
 
 ## Try your own idea
 
@@ -158,17 +158,17 @@ Save a copy of your first result before generating another version. Every new ru
 - **The run cannot start:** check API access and available credits in your Meshy account, and ask the agent to explain the error before retrying.
 - **Progress stops or a download fails:** ask your agent to resume the saved run. The recipe records each stage as it finishes, so a model that was already built or rigged is not paid for twice. If the agent reports that it cannot tell whether a request went through, have it check Meshy's task history before continuing.
 - **Rigging fails:** the rigging stage needs a textured, standing humanoid. Ask your agent to read the error message with you and check the image against the [rigged character recipe](../05-image-to-rigged-character/) before paying for another model.
-- **The animation stage fails:** an id that is not in the library is rejected before any credits are spent, but the error does not say which id it was, so check each one in the [Animation Library](https://docs.meshy.ai/en/api/animation-library). Then ask your agent to correct `actions` in `output/run.json` and resume the run. The saved model and rig are reused, so only the animation is paid for. Meshy keeps a rig for three days; after that, animating it needs a new run.
+- **The animation stage fails:** an id that is not in the library is rejected before any credits are spent, and the error names that id. Check it against the [Animation Library](https://docs.meshy.ai/en/api/animation-library). Then ask your agent to correct `actions` in `output/run.json` and resume the run. The saved model and rig are reused, so only the animation is paid for. Meshy keeps a rig for three days; after that, animating it needs a new run.
 - **A clip looks wrong:** joints in the wrong place trace back to the input image, and a cleaner picture with the limbs further from the body helps more than re-running the same one. A motion that does not suit the character, such as a jump on a long dress, is a reason to pick a different action.
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`, then `POST /openapi/v1/rigging` → `GET /openapi/v1/rigging/:id`, then `POST /openapi/v1/animations` → `GET /openapi/v1/animations/:id`\
+**Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/rigging` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/animations` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
 **Last verified run measurements:** October 19, 2026 · [Sample result](sample-result.json)
 
-The animation endpoint applies preset actions from the animation library to a finished rigging task. With `action_ids` it returns one GLB and one FBX that hold every requested action as a separate clip, in the order given, named by the action's library key. This recipe builds the character and its rig exactly as the [rigged character recipe](../05-image-to-rigged-character/) does, then chains the three tasks with `input_task_id` and `rig_task_id`, so no file leaves Meshy between stages. The free `GET /openapi/v1/animations/library` endpoint lists every accepted id with its name, key, category and preview GIF.
+The animation endpoint applies preset actions from the animation library to a finished rigging task. With `action_ids` it returns one GLB and one FBX that hold every requested action as a separate clip, in the order given, named by the action's library key. This recipe builds the character and its rig exactly as the [rigged character recipe](../05-image-to-rigged-character/) does, then chains the three tasks with `input_task_id` and `rig_task_id`, so no file leaves Meshy between stages. The free `GET /openapi/v2/animations/library` endpoint lists every accepted id with its name, key, category and preview GIF.
 
 ## Run it
 
@@ -224,7 +224,7 @@ If execution stops while a create request is in flight, the checkpoint may conta
 
 The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each stage and skip creation when resuming a saved task.
 
-1. **Build a model the rigger can use.** `client.create` POSTs the image to `/openapi/v1/image-to-3d` in an A-pose, remeshed to about 30,000 triangles, with textures, exactly as cookbook 05 does.
+1. **Build a model the rigger can use.** `client.create` POSTs the image to `/openapi/v2/image-to-3d` in an A-pose, remeshed to about 30,000 triangles, with textures from Meshy 7, exactly as cookbook 05 does.
 
 ```python
 model_id = client.create(
@@ -235,20 +235,21 @@ model_id = client.create(
         "should_remesh": True,
         "target_polycount": 30000,
         "should_texture": True,
+        "texture_model": "meshy-7",
         "enable_pbr": True,
         "target_formats": ["glb"],
     },
 )
 ```
 
-2. **Wait for the model and save its preview.** `client.wait` GETs `/openapi/v1/image-to-3d/:id` until the model is ready.
+2. **Wait for the model and save its preview.** `client.wait` GETs `/openapi/v2/tasks/:id` until the model is ready. Every task's results are under `output`.
 
 ```python
-model = client.wait("image-to-3d", model_id, label="model")
-client.download(model["thumbnail_url"], output / "character-thumbnail.png")
+model = client.wait(model_id, label="model")
+client.download(model["output"]["thumbnail_url"], output / "character-thumbnail.png")
 ```
 
-3. **Rig the model.** `client.create` POSTs to `/openapi/v1/rigging` with `input_task_id` pointing at the model task.
+3. **Rig the model.** `client.create` POSTs to `/openapi/v2/rigging` with `input_task_id` pointing at the model task.
 
 ```python
 rig_id = client.create(
@@ -260,10 +261,10 @@ rig_id = client.create(
 )
 ```
 
-4. **Apply the actions.** Once the rig task has succeeded, `client.create` POSTs to `/openapi/v1/animations` with `rig_task_id` and the list of action ids.
+4. **Apply the actions.** Once the rig task has succeeded, `client.create` POSTs to `/openapi/v2/animations` with `rig_task_id` and the list of action ids.
 
 ```python
-rig = client.wait("rigging", rig_id, label="rig")
+rig = client.wait(rig_id, label="rig")
 ```
 
 ```python
@@ -278,11 +279,11 @@ animation_id = client.create(
 
    `state["actions"]` is `[0, 466, 4]` unless ids were passed on the command line. Three ids cost 9 credits.
 
-5. **Download the animated character.** The animation task keeps its files under `result`; with `action_ids`, `animation_glb_url` and `animation_fbx_url` each point at one merged file.
+5. **Download the animated character.** The animation task's files are in its `output`; with `action_ids`, `animation_glb_url` and `animation_fbx_url` each point at one merged file.
 
 ```python
-animation = client.wait("animations", animation_id, label="animation")
-result = animation["result"]
+animation = client.wait(animation_id, label="animation")
+result = animation["output"]
 client.download(result["animation_glb_url"], output / "animated-character.glb")
 client.download(result["animation_fbx_url"], output / "animated-character.fbx")
 ```
@@ -297,16 +298,18 @@ These are measurements of the two recorded sample runs, one per language. The Py
 | `animated-character.fbx` | The same mesh, skeleton and clips as FBX, 5.5 MB |
 | `character-thumbnail.png` | 512 px preview of the model before rigging |
 
-The three clips are named `Idle` (4.0 seconds), `Regular_Jump` (1.8 seconds) and `Attack` (2.8 seconds), in the order of `action_ids`: the names are the library `key` values, so an action called "Regular Jump" in the library becomes a clip called `Regular_Jump`. Blender 5.2 imports the GLB as three actions on the armature, with `Idle` active and one muted NLA track per clip; the FBX carries the same three clips as animation stacks, which Unity and Unreal list as separate clips. The skeleton uses conventional humanoid names such as `Hips`, `LeftUpLeg`, `Spine` and `Head`. The model stage took 95–109 seconds, rigging 14–15 seconds and the animation stage 11–12 seconds, 133–147 seconds end to end.
+The three clips are named `Idle` (4.0 seconds), `Regular_Jump` (1.8 seconds) and `Attack` (2.8 seconds), in the order of `action_ids`: the names are the library `key` values, so an action called "Regular Jump" in the library becomes a clip called `Regular_Jump`. Blender 5.2 imports the GLB as three actions on the armature, with `Idle` active and one muted NLA track per clip; the FBX carries the same three clips as animation stacks, which Unity and Unreal list as separate clips. Those runs used Meshy's own skeleton, with humanoid names such as `Hips`, `LeftUpLeg`, `Spine` and `Head`; a run with the current code returns the default Mixamo skeleton, 28 joints named like `mixamorig:Hips`. The model stage took 95–109 seconds, rigging 14–15 seconds and the animation stage 11–12 seconds, 133–147 seconds end to end.
 
 ## Parameters worth changing
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`action_ids`](https://docs.meshy.ai/en/api/animation#create-an-animation-task) (animations) | `[0, 466, 4]` | One to ten unique ids from the library, 3 credits each; the clips keep this order. A single `action_id` returns one clip instead, and `motion_task_id` applies a Text to Motion clip |
-| [`post_process`](https://docs.meshy.ai/en/api/animation#create-an-animation-task) | omitted | `{"operation_type": "change_fps", "fps": 60}` adds a re-timed FBX copy of the merged file at `result.processed_animation_fps_fbx_url` (24, 25, 30 or 60) while the GLB and FBX keep their frame rate, `fbx2usdz` adds a USDZ and `extract_armature` an armature-only FBX |
-| [`rig_task_id`](https://docs.meshy.ai/en/api/animation#create-an-animation-task) | the rigging task ID | Must be a succeeded rigging task; Meshy keeps it for three days |
-| [`height_meters`](https://docs.meshy.ai/en/api/rigging#create-a-rigging-task) (rigging) | `1.8` | Character height in meters. The API default is 1.7 |
-| [`pose_mode`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task), [`target_polycount`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"a-pose"`, `30000` | The settings the rigger needs, explained in [cookbook 05](../05-image-to-rigged-character/) |
+| [`action_ids`](https://docs.meshy.ai/en/api/v2/animation#create-an-animation-task) (animations) | `[0, 466, 4]` | One to ten unique ids from the library, 3 credits each; the clips keep this order. A single `action_id` returns one clip instead, and `motion_task_id` applies a Text to Motion clip |
+| [`post_process`](https://docs.meshy.ai/en/api/v2/animation#create-an-animation-task) | omitted | `{"operation_type": "change_fps", "fps": 60}` adds a re-timed FBX copy of the merged file at `output.processed_animation_fps_fbx_url` (24, 25, 30 or 60) while the GLB and FBX keep their frame rate, `fbx2usdz` adds a USDZ and `extract_armature` an armature-only FBX |
+| [`rig_task_id`](https://docs.meshy.ai/en/api/v2/animation#create-an-animation-task) | the rigging task ID | Must be a succeeded rigging task; Meshy keeps it for three days |
+| [`height_meters`](https://docs.meshy.ai/en/api/v2/rigging#create-a-rigging-task) (rigging) | `1.8` | Character height in meters. Without it, the character keeps the size the model stage gave it |
+| [`skeleton_template`](https://docs.meshy.ai/en/api/v2/rigging#create-a-rigging-task) (rigging) | omitted (`mixamo`) | The skeleton's bone names and hierarchy. `ue5_mannequin`, `unity_humanoid`, `meshyrig` (Meshy's own) and five others match other tools; animation tasks made from the rig use the same skeleton |
+| [`pose_mode`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task), [`target_polycount`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"a-pose"`, `30000` | The settings the rigger needs, explained in [cookbook 05](../05-image-to-rigged-character/) |
+| [`texture_model`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"meshy-7"` | Required for a textured model. Meshy 7 makes the PBR maps; `"meshy-n1"` paints stylized color with fewer seams, base color only. See [Choose by project](https://docs.meshy.ai/en/api/v2/models#choose-by-project) |
 
-`ai_model` is omitted, so the model stage uses the API's current default. The rigging and animation endpoints have no model selection.
+`ai_model` is omitted, so the model stage uses the API's current default, and `texture_model` picks Meshy 7 for its texture. The rigging and animation endpoints have no model selection.

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Lint a Meshy prompt against the tested prompt formulas.
 
-    python3 check_prompt.py --kind preview "A medieval knight's helmet, ..."
+    python3 check_prompt.py --kind text-to-3d "A medieval knight's helmet, ..."
     python3 check_prompt.py --kind image --pose-mode a-pose "A stocky dwarf ..."
     python3 check_prompt.py --kind texture "Realistic medieval style. Rivets: brass. ..."
     python3 check_prompt.py --kind edit "Replace the horned helmet with ..."
-    echo "..." | python3 check_prompt.py --kind preview
+    echo "..." | python3 check_prompt.py --kind text-to-3d
 
 Kinds:
-  preview  Text to 3D preview `prompt` (shape only)
-  image    Text to Image / Image to Image `prompt` whose output feeds Image to 3D
-  texture  `texture_prompt` (refine, Image to 3D) or `text_style_prompt` (Retexture)
-  edit     Meshy Edit prompt (web app, after a lasso selection)
+  text-to-3d  Text to 3D `prompt`, which builds the mesh (shape only); `preview` also works
+  image       Text to Image / Image to Image `prompt` whose output feeds Image to 3D
+  texture     `texture_prompt` (Text to 3D, Image to 3D, Retexture)
+  edit        Meshy Edit prompt (web app, after a lasso selection)
 
 Prints ERROR / WARN / NOTE lines and exits 1 when there is an ERROR. Every
 check is a word-list heuristic drawn from the live tests behind the skills;
@@ -122,13 +122,13 @@ def common_checks(text: str, r: Report, max_chars: int) -> None:
         r.note(f"{n} of {max_chars} characters")
 
 
-def check_preview(text: str, r: Report) -> None:
+def check_text_to_3d(text: str, r: Report) -> None:
     low = text.lower()
     if hits := found(text, MATERIALS):
-        r.warn(f"material words ({', '.join(hits)}): the preview has no texture; "
+        r.warn(f"material words ({', '.join(hits)}): the prompt builds the mesh, which has no texture; "
                "name the part, not its material, and keep the material for the texture prompt")
     if hits := found(text, COLORS):
-        r.warn(f"color words ({', '.join(hits)}): colors belong in the refine's texture_prompt")
+        r.warn(f"color words ({', '.join(hits)}): colors belong in the texture_prompt")
     if hits := found(text, DAMAGE):
         r.warn(f"surface damage ({', '.join(hits)}): the mesh came out smooth when asked for dents; "
                "describe damage in the texture prompt")
@@ -137,7 +137,7 @@ def check_preview(text: str, r: Report) -> None:
                "set pose_mode for a statue, or use the image route for a rig-ready character")
     if re.search(r"low[- ]?poly", low):
         r.warn("'low-poly' changes the look, not the count; set target_polycount "
-               "(with should_remesh, or model_type smart-topology + ai_model meshy-t2.5)")
+               "(with should_remesh, or with ai_model meshy-t2.5)")
     if re.search(r"\b\d[\d,]*\s*(faces|polys|polygons|tris|triangles)\b", low):
         r.warn("a face count in words is ignored; set target_polycount instead")
     if hits := found(text, LIGHTING + ["background"]):
@@ -150,12 +150,12 @@ def check_preview(text: str, r: Report) -> None:
                "of bushes and rocks; leave them out unless the base is part of the asset")
     if hits := found(text, LOOK_STYLES):
         r.note(f"style words ({', '.join(hits)}): 'cartoon delivery van' gave a realistic van in 3 of 3 "
-               "previews; if the look depends on the style, use the image route")
+               "runs; if the look depends on the style, use the image route")
     if re.search(r"\bwindow panels?\b", low):
         r.note("'window panels' gave solid panels; write 'window openings' if they should be holes")
     details = [p for p in re.split(r"[,;]", text) if p.strip()]
     if len(details) > 9:
-        r.warn(f"about {len(details)} comma-separated details; the preview dropped details "
+        r.warn(f"about {len(details)} comma-separated details; the mesh dropped details "
                "from longer lists, so keep the eight that matter and put them first")
     if not phrase_present(low, ["single standalone object", "single standalone character"]):
         r.note("no closing phrase; end with 'single standalone object' or 'single standalone character'")
@@ -198,7 +198,7 @@ def check_image(text: str, r: Report, pose_mode: str | None) -> None:
         r.note("Image to 3D makes no transparent material: clear glass panes came out as an open frame, "
                "a clear dome as opaque white; write 'frosted glass' if the panes should be there")
     if hits := found(text, ["transparent background"]):
-        r.note("for a transparent image set remove_background: true rather than asking in the prompt")
+        r.note("for a transparent image keep background at its default, transparent, rather than asking in the prompt")
 
 
 def check_texture(text: str, r: Report) -> None:
@@ -257,7 +257,8 @@ def check_edit(text: str, r: Report) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--kind", required=True, choices=["preview", "image", "texture", "edit"])
+    ap.add_argument("--kind", required=True, choices=["text-to-3d", "preview", "image", "texture", "edit"],
+                    help="preview is the earlier name of text-to-3d")
     ap.add_argument("--pose-mode", choices=["a-pose", "t-pose"], default=None,
                     help="image kind: the pose_mode you will send, to catch conflicting pose words")
     ap.add_argument("--max", type=int, default=MAX_CHARS, help="character cap (default 800)")
@@ -268,7 +269,8 @@ def main(argv: list[str] | None = None) -> int:
     r = Report()
     common_checks(text, r, args.max)
     if text:
-        {"preview": lambda: check_preview(text, r),
+        {"text-to-3d": lambda: check_text_to_3d(text, r),
+         "preview": lambda: check_text_to_3d(text, r),
          "image": lambda: check_image(text, r, args.pose_mode),
          "texture": lambda: check_texture(text, r),
          "edit": lambda: check_edit(text, r)}[args.kind]()

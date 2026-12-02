@@ -4,25 +4,26 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, test } from "node:test";
-import { MeshyAPIError, type Task } from "../shared/typescript/meshy.js";
+import { MeshyAPIError, type FinishedTask } from "../shared/typescript/meshy.js";
 import { run } from "../examples/05-image-to-rigged-character/typescript/main.js";
 
 const blockNetwork: typeof fetch = async () => { throw new Error("Unexpected HTTP request in offline test"); };
 globalThis.fetch = blockNetwork;
 afterEach(() => { globalThis.fetch = blockNetwork; });
 
-const MODEL_PAYLOAD = { pose_mode: "a-pose", should_remesh: true, target_polycount: 30000, should_texture: true, enable_pbr: true, target_formats: ["glb"] };
+const MODEL_PAYLOAD = { pose_mode: "a-pose", should_remesh: true, target_polycount: 30000, should_texture: true, texture_model: "meshy-7", enable_pbr: true, target_formats: ["glb"] };
 const RIG_PAYLOAD = { input_task_id: "model-id", height_meters: 1.8 };
 
-function task(endpoint: string, id: string): Task {
-  return { id, status: "SUCCEEDED", progress: 100, image_urls: [],
-    model_urls: { glb: "https://example.invalid/model" }, thumbnail_url: "https://example.invalid/preview",
-    consumed_credits: endpoint === "rigging" ? 5 : 30,
-    result: endpoint === "rigging" ? {
-      rigged_character_glb_url: "https://example.invalid/rig.glb?signature=private",
-      rigged_character_fbx_url: "https://example.invalid/rig.fbx",
-      basic_animations: { walking_glb_url: "https://example.invalid/walk.glb", running_glb_url: "https://example.invalid/run.glb" },
-    } : undefined };
+function task(id: string): FinishedTask {
+  const rig = id === "rig-id";
+  return { id, type: rig ? "rig" : "image-to-3d", status: "SUCCEEDED", progress: 100,
+    consumed_credits: rig ? 5 : 30, task_error: null,
+    output: { image_urls: [], model_urls: { glb: "https://example.invalid/model" }, thumbnail_url: "https://example.invalid/preview",
+      ...(rig ? {
+        rigged_character_glb_url: "https://example.invalid/rig.glb?signature=private",
+        rigged_character_fbx_url: "https://example.invalid/rig.fbx",
+        basic_animations: { walking_glb_url: "https://example.invalid/walk.glb", running_glb_url: "https://example.invalid/run.glb" },
+      } : {}) } };
 }
 
 function fakeClient() {
@@ -35,7 +36,7 @@ function fakeClient() {
       created.push({ endpoint, payload });
       return endpoint === "rigging" ? "rig-id" : "model-id";
     },
-    async wait(endpoint: string, id: string, _label?: string) { waited.push(id); return task(endpoint, id); },
+    async wait(id: string, _label?: string) { waited.push(id); return task(id); },
     async download(_url: string, dest: string) { downloaded.push(basename(dest)); return dest; },
   };
 }

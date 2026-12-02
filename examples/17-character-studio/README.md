@@ -16,9 +16,9 @@ You'll run Character Studio, a Next.js app (Next.js is a framework for web apps 
 
 Write one sentence about a character, press **Generate character**, and the app runs four Meshy tasks, one after the other. The stage shows each result as it arrives:
 
-1. **Sculpting mesh** (Text to 3D preview, 20 credits). Meshy builds the character's mesh, its surface made of triangles, with no color yet. It stands in an A-pose, arms angled down and away from the body, so the rigging step can find the shoulders, elbows and hands, and the mesh is remeshed: rebuilt with about 60,000 triangles.
-2. **Painting textures** (Text to 3D refine, 10 credits). Meshy paints the mesh with PBR (physically based rendering) textures, the images that tell a 3D viewer how a surface looks under light: a base color, a normal map for small surface detail, and a map of which parts are metal and how rough each part is. The painted model dissolves in over the gray one.
-3. **Rigging skeleton** (Rigging, 5 credits). Meshy places a skeleton of 24 joints inside the mesh, works out which part of the mesh each joint moves (the skin weights), scales the character to 1.7 meters, and adds a walk and a run.
+1. **Sculpting mesh** (Text to 3D, mesh only, 20 credits). Meshy builds the character's mesh, its surface made of triangles, with no color yet. It stands in an A-pose, arms angled down and away from the body, so the rigging step can find the shoulders, elbows and hands, and the mesh is remeshed: rebuilt with about 60,000 triangles.
+2. **Painting textures** (Retexture, 10 credits). Meshy paints the mesh from the same sentence with its Meshy 7 texture model and PBR (physically based rendering) textures, the images that tell a 3D viewer how a surface looks under light: a base color, a normal map for small surface detail, and a map of which parts are metal and how rough each part is. The painted model dissolves in over the gray one.
+3. **Rigging skeleton** (Rigging, 5 credits). Meshy places a skeleton of 28 joints inside the mesh, works out which part of the mesh each joint moves (the skin weights), scales the character to 1.7 meters, and adds a walk and a run.
 4. **Teaching it to idle** (Animation, 3 credits). Meshy fits the Idle motion from its animation library onto the skeleton, which is called retargeting, and the character starts shifting its weight.
 
 That's 38 credits. Our two runs took 2 minutes 21 seconds and 3 minutes 37 seconds. After that, the controls on the right cost nothing, with two exceptions that ask Meshy for a new clip: the first time you play a library animation on a character (3 credits, about 10 seconds), and a move you describe in words (13 credits, about 30 seconds).
@@ -100,7 +100,7 @@ Every control in the **Direct** column changes the character on the stage:
 | **Finish** | Original keeps Meshy's textures. Matte and Metal swap them for one plain material, and Wire shows the triangles | Free |
 | **Tint** | Color the finish: any color, or one of six presets | Free |
 | **Backdrop** | Studio, Sunset, Night or Void lighting | Free |
-| **Skeleton** | Draw the 24 joints inside the body | Free |
+| **Skeleton** | Draw the skeleton inside the body | Free |
 
 To make the middle picture at the top of this page, set **Finish** to Metal, pick the gold **Tint** swatch, set **Backdrop** to Night, and search **Animation** for "dance". The All Night Dance costs 3 credits the first time.
 
@@ -174,12 +174,12 @@ In examples/17-character-studio/app, change the triangle target the app asks Mes
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v2/text-to-3d` (preview, then refine) → `GET /openapi/v2/text-to-3d/:id`, then `POST /openapi/v1/rigging` → `GET /openapi/v1/rigging/:id`, then `POST /openapi/v1/animations` → `GET /openapi/v1/animations/:id`; for a described move, `POST /openapi/v1/text-to-motion` → `GET /openapi/v1/text-to-motion/:id` first. `GET /openapi/v1/animations/library` and `GET /openapi/v1/balance` are free\
+**Endpoints:** `POST /openapi/v2/text-to-3d` (`should_texture: false`) → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/retexture` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/rigging` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/animations` → `GET /openapi/v2/tasks/:id`; for a described move, `POST /openapi/v2/text-to-motion` → `GET /openapi/v2/tasks/:id` first. `GET /openapi/v2/animations/library` and `GET /openapi/v2/balance` are free\
 **Stack:** Next.js 16.4 on Node.js 22+, React 19.3, three.js 0.186 with react-three-fiber 9.8 and drei 10.7, UI SDK 0.1.0-beta.16, AI SDK 7 with the Anthropic provider or Vercel AI Gateway; optionally the Meshy CLI 0.8.6 or newer\
 **Source:** [Meshy client](app/src/lib/meshy.ts) · [Pipeline](app/src/lib/pipeline.ts) · [Stage](app/src/components/stage.tsx) · [Director bridge](app/src/lib/agent.ts) · [Director route](app/src/app/api/chat/route.ts)\
 **Last verified run measurements:** November 24, 2026 · [Sample result](sample-result.json)
 
-The browser runs the pipeline: it asks the app's server to create each task, polls it, and saves each task ID as it gets it, which is how a reload resumes. The server holds the key, adds it to each Meshy request, and proxies model files, so the signed download links Meshy returns never reach the browser. The director's three tools, `snapshot`, `query` and `act`, have no code on the server: each call goes back to the browser, runs on the page's controls, and returns the result to the model.
+The browser runs the pipeline: it asks the app's server to create each task, polls it, and saves each task ID as it gets it, which is how a reload resumes. The server creates each task on its own endpoint and reads every task, whatever its kind, from `GET /openapi/v2/tasks/:id`, whose results are under `output`. The server holds the key, adds it to each Meshy request, and proxies model files, so the signed download links Meshy returns never reach the browser. The director's three tools, `snapshot`, `query` and `act`, have no code on the server: each call goes back to the browser, runs on the page's controls, and returns the result to the model.
 
 ## Run it
 
@@ -203,32 +203,33 @@ Nothing is generated until you press a Generate button in the page. `npm run dev
 
 The excerpts below are from the app. [src/lib/meshy.ts](app/src/lib/meshy.ts) holds every Meshy request; [src/lib/pipeline.ts](app/src/lib/pipeline.ts) chains them in the browser.
 
-1. **Build the mesh.** The first task asks Text to 3D for an A-pose preview, remeshed to about 60,000 triangles. `ai_model: "latest"` follows Meshy's current model.
+1. **Build the mesh.** The first task asks Text to 3D for an untextured mesh in an A-pose, remeshed to about 60,000 triangles. `ai_model: "latest"` follows Meshy's current model, and `should_texture: false` stops before the texture, so the stage can show the gray mesh first.
 
 ```ts
-case "preview":
+case "mesh":
   return {
-    mode: "preview",
     prompt: input.prompt,
     ai_model: "latest",
     pose_mode: "a-pose",
     should_remesh: true,
     target_polycount: 60000,
+    should_texture: false,
   }
 ```
 
-2. **Paint it.** The refine task textures that preview, with PBR maps.
+2. **Paint it.** A Retexture task paints that mesh with Meshy 7, from the same sentence, with PBR maps.
 
 ```ts
-case "refine":
+case "texture":
   return {
-    mode: "refine",
-    preview_task_id: input.previewTaskId,
+    input_task_id: input.meshTaskId,
+    texture_model: "meshy-7",
+    texture_prompt: input.prompt,
     enable_pbr: true,
   }
 ```
 
-3. **Rig it, then animate it.** Rigging takes the refine task as its input. Every animation, the idle included, is a request with the rig task and either a library action id (the number of an animation in Meshy's library; Idle is 0) or a Text to Motion task. Text to Motion has two modes; the app uses prime, which costs 10 credits, and swift costs 3.
+3. **Rig it, then animate it.** Rigging takes the Retexture task as its input. Every animation, the idle included, is a request with the rig task and either a library action id (the number of an animation in Meshy's library; Idle is 0) or a Text to Motion task. Text to Motion has two modes; the app uses prime, which costs 10 credits, and swift costs 3.
 
 ```ts
 case "rig":
@@ -252,7 +253,7 @@ return undefined
 
    A CLI request runs `meshy api` from [src/lib/meshy-cli.ts](app/src/lib/meshy-cli.ts), with `MESHY_API_KEY` removed from its environment so the CLI signs it with its stored sign-in. The app never reads the CLI's credential files.
 
-5. **Proxy the files.** The page loads models from `/api/meshy/asset/<kind>/<id>`, where `<kind>` is the task type (`preview`, `refine`, `rig` or `animate`) and `<id>` its task ID. For each request the server reads the task again with the key, takes a new signed download URL, because Meshy's expire, checks that it points at Meshy's file host, `assets.meshy.ai`, so the proxy never fetches anything else, and streams the file.
+5. **Proxy the files.** The page loads models from `/api/meshy/asset/<kind>/<id>`, where `<kind>` is the step (`mesh`, `texture`, `rig` or `animate`) and `<id>` its task ID. For each request the server reads the task again with the key, takes a new signed download URL from its `output`, because Meshy's expire, checks that it points at Meshy's file host, `assets.meshy.ai`, so the proxy never fetches anything else, and streams the file.
 
 6. **Play only the motion.** Each animation file holds the whole character again. [src/components/character-model.tsx](app/src/components/character-model.tsx) takes the file's first animation clip and plays it on the model already on stage, which is why switching clips doesn't reload the character.
 
@@ -263,32 +264,36 @@ return undefined
 Meshy returns each result as a GLB, a single file that holds the mesh, its textures and, once rigged, the skeleton and its clips. The app shows these files but doesn't save them, and Meshy deletes them after three days outside Enterprise plans. To keep a character, download its rigging task's files: the rigged character as GLB and as FBX, a format most 3D tools and game engines import, plus its walk and run. The page doesn't show task IDs, but the newest rigging task in your account is usually the character you generated last. Paste this prompt:
 
 ```text
-Without spending any credits, list my five newest Meshy rigging tasks: call GET https://api.meshy.ai/openapi/v1/rigging?sort_by=-created_at&page_size=5 with the MESHY_API_KEY in examples/17-character-studio/app/.env, or with meshy api if I'm signed in to the Meshy CLI instead, and show each task's ID and creation time. When I pick one, download its rigged character GLB and FBX and its walking and running GLB files into a folder I name, and tell me the file names and sizes.
+Without spending any credits, list my five newest Meshy rigging tasks: call GET https://api.meshy.ai/openapi/v2/tasks?type=rig&page_size=5 with the MESHY_API_KEY in examples/17-character-studio/app/.env, or with meshy api --v2 if I'm signed in to the Meshy CLI instead, and show each task's ID and creation time. When I pick one, download the rigged character GLB and FBX and the walking and running GLB files listed in its output into a folder I name, and tell me the file names and sizes.
 ```
 
-Each animation you played is a separate animation task with its own file. Every generation made with your key is also listed in your Meshy account's [API console logs](https://www.meshy.ai/api-console/logs). The robot barista run's files measured:
+Each animation you played is a separate animation task with its own file. Every generation made with your key is also listed in your Meshy account's [API console logs](https://www.meshy.ai/api-console/logs). The files of the recorded robot barista run, from November 24, 2026, measured:
 
-| File | Task | Contents |
+| File | Step | Contents |
 |---|---|---|
-| `model.glb` | Text to 3D preview | 61,680 triangles, no materials, 2.4 MB |
-| `model.glb` | Text to 3D refine | The same mesh with three 2,048 px JPEG textures: base color, metallic-roughness and normal; 11.3 MB |
-| `Character_output.glb` | Rigging | The textured mesh with one 24-joint skin, 1.70 m tall, 13.3 MB; the rigging task also returns walk (1.07 s) and run (0.67 s) files |
-| `Animation_Idle_withSkin.glb` | Animation, action 0 | The whole rigged character again, with a 4.03-second Idle clip, 13.4 MB |
+| `model.glb` | Sculpting mesh | 61,680 triangles, no materials, 2.4 MB |
+| `model.glb` | Painting textures | The same mesh with three 2,048 px JPEG textures: base color, metallic-roughness and normal; 11.3 MB |
+| `Character_output.glb` | Rigging skeleton | The textured mesh with one 24-joint skin, 1.70 m tall, 13.3 MB; the rigging task also returns walk (1.07 s) and run (0.67 s) files |
+| `Animation_Idle_withSkin.glb` | Teaching it to idle, action 0 | The whole rigged character again, with a 4.03-second Idle clip, 13.4 MB |
 
 Library clips from the same run were 5.37 seconds (Big Wave Hello), 8.20 (All Night Dance) and 9.37 (Victory Cheer), and a move described in words was 5.97 seconds of the 6 asked for. Each animation file was 13.4 to 13.5 MB. The Viking from the second run was 20.4 MB rigged.
 
-These are measurements of two runs, not guarantees: the triangle count lands near the 60,000 target, but file sizes and clip lengths change with the character and the animation.
+These are measurements of two runs, not guarantees: the triangle count lands near the 60,000 target, but file sizes and clip lengths change with the character and the animation. A rig made now uses the Mixamo skeleton, Meshy's default: 28 bones in meters with names such as `mixamorig:Hips`, of which the 5 tip bones at the head, hands and toes move no part of the mesh. The stage plays its clips the same way.
 
 ## Parameters worth changing
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`target_polycount`](https://docs.meshy.ai/en/api/text-to-3d#create-a-text-to-3d-preview-task) (text-to-3d preview, `src/lib/meshy.ts`) | `60000` | Triangles in the character. Lower loads and draws faster, on phones especially |
-| [`ai_model`](https://docs.meshy.ai/en/api/text-to-3d#create-a-text-to-3d-preview-task) (text-to-3d preview) | `"latest"` | Follows Meshy's current model. Pin a model id to keep results steady |
-| [`enable_pbr`](https://docs.meshy.ai/en/api/text-to-3d#create-a-text-to-3d-refine-task) (text-to-3d refine) | `true` | Adds the metallic-roughness and normal maps, which the Original finish shows; Matte and Metal replace all the textures |
-| [`height_meters`](https://docs.meshy.ai/en/api/rigging#create-a-rigging-task) (rigging) | `1.7` | Character height in meters, which is also the API default |
-| [`duration`](https://docs.meshy.ai/en/api/text-to-motion) and `mode` (text-to-motion, `src/lib/pipeline.ts` and `src/lib/meshy.ts`) | `6` seconds, `"prime"` | Length and quality of a described move. Prime costs 10 credits; swift costs 3 |
+| [`target_polycount`](https://docs.meshy.ai/en/api/v2/text-to-3d#create-a-text-to-3d-task) (text-to-3d, `src/lib/meshy.ts`) | `60000` | Triangles in the character. Lower loads and draws faster, on phones especially |
+| [`ai_model`](https://docs.meshy.ai/en/api/v2/text-to-3d#create-a-text-to-3d-task) (text-to-3d) | `"latest"` | Follows Meshy's current model, now Meshy 7.1. Pin a model id such as `meshy-7.1` to keep results steady |
+| [`should_texture`](https://docs.meshy.ai/en/api/v2/text-to-3d#create-a-text-to-3d-task) (text-to-3d) | `false` | Makes the mesh only, so the stage shows it before it's painted. Leaving it out, with `texture_model`, makes a textured model in one task for the same 30 credits, without the gray mesh |
+| [`texture_model`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) (retexture) | `"meshy-7"` | Meshy 7 takes a text prompt and makes PBR maps. Meshy 6 Lite (`meshy-6-lite`) takes both too, at 2K only, for the same 10 credits |
+| [`texture_prompt`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) (retexture) | the character prompt | What to paint. The app caps prompts at 600 characters; the API takes 800 |
+| [`enable_pbr`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) (retexture) | `true` | Adds the metallic-roughness and normal maps, which the Original finish shows; Matte and Metal replace all the textures |
+| [`height_meters`](https://docs.meshy.ai/en/api/v2/rigging#create-a-rigging-task) (rigging) | `1.7` | Character height in meters. Without it, the character keeps the size it was generated at |
+| [`skeleton_template`](https://docs.meshy.ai/en/api/v2/rigging#create-a-rigging-task) (rigging) | omitted (`mixamo`) | The bone names and layout. `ue5_mannequin`, `unity_humanoid`, `meshyrig` and others match other tools |
+| [`duration`](https://docs.meshy.ai/en/api/v2/text-to-motion#create-a-text-to-motion-task) and `mode` (text-to-motion, `src/lib/pipeline.ts` and `src/lib/meshy.ts`) | `6` seconds, `"prime"` | Length and quality of a described move. Prime costs 10 credits; swift costs 3 |
 | `AGENT_ANTHROPIC_MODEL` and `AGENT_MODEL` (`app/.env`) | `claude-sonnet-5-5`; `anthropic/claude-sonnet-5.5` | The director's model: a Claude model id for an Anthropic key, any AI Gateway model id for AI Gateway |
 | `MAX_CHAT_TOOL_ROUNDS`, `MESHY_SERVER_RATE`, `CHAT_SERVER_RATE` (`src/lib/limits.ts`) | 8 rounds; 12 tasks an hour; 10 requests per 10 minutes | Limits for a server that pays for its visitors |
 
-Unlike Text to 3D, the rigging and animation endpoints have no model to choose.
+Unlike Text to 3D and Retexture, the rigging and animation endpoints have no model to choose.
