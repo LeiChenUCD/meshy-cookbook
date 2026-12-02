@@ -130,9 +130,9 @@ def run(image: str | None = None, resume: bool = False, output: Path = OUTPUT, c
     client.download(task["output"]["model_urls"]["glb"], output / "printable-parts.glb")
     client.download(task["output"]["thumbnail_url"], output / "printable-parts-thumbnail.png")
     credits = (
-        f"{model['consumed_credits'] + task['consumed_credits']} credits total"
+        f"{Meshy.credits(model, task)} credits total"
         if model is not None
-        else f"{task['consumed_credits']} split credits; model stage excluded"
+        else f"{Meshy.credits(task)} split credits; model stage excluded"
     )
     print(f"Done: {output / 'printable-parts.3mf'}  ({task['output']['part_count']} parts, {credits})")
 

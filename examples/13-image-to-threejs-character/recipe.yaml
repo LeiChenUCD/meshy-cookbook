@@ -63,19 +63,18 @@ web:
 estimates:
   credits: 44
   time_seconds:
-    min: 137
-    max: 141
-  basis: Two live runs on October 19, 2026, one per language, from a fresh copy of
-    the repository. The model stage took 105–112 seconds, rigging 10–11 seconds and
-    the animation stage 8 seconds; 137–141 seconds from start to files on disk. Shrinking
-    the file for the web is local and took under 2 seconds. Observed range, not a
-    service guarantee.
-last_verified: '2026-10-19'
-verification_note: Live Python and TypeScript runs on October 19, 2026, from a fresh
-  copy of the repository. Each cost 30 credits for the model, 5 for the rig and 9
-  for the three actions, read from consumed_credits. Neither run needed a resume.
-  Both downloads were compressed with web/optimize.mjs and the Python one was played
-  in the web/ page in Chrome.
+    min: 110
+    max: 110
+  basis: One live Python run on December 2, 2026. The model stage took 55 seconds,
+    rigging 9 seconds and the animation stage 35 seconds; 110 seconds from start to
+    files on disk. Shrinking the file for the web is local and took under a second.
+    Observed once, not a service guarantee.
+last_verified: '2026-12-02'
+verification_note: Live Python run on December 2, 2026. It cost 30 credits for the
+  model, 5 for the rig and 9 for the three actions, read from consumed_credits, and
+  did not need a resume. The download was compressed with web/optimize.mjs and the
+  page was built with npm run build. The pictured previews come from the October 19,
+  2026 run.
 previews:
 - path: input/concept-art.png
   alt: Included armored character concept art

@@ -128,9 +128,9 @@ def run(prompt: str | None = None, resume: bool = False, output: Path = OUTPUT, 
     client.download(task["output"]["model_urls"]["glb"], output / "hero-prop.glb")
     client.download(task["output"]["thumbnail_url"], output / "hero-prop-thumbnail.png")
     credits = (
-        f"{concept['consumed_credits'] + task['consumed_credits']} credits total"
+        f"{Meshy.credits(concept, task)} credits total"
         if concept is not None
-        else f"{task['consumed_credits']} model credits; concept stage excluded"
+        else f"{Meshy.credits(task)} model credits; concept stage excluded"
     )
     print(f"Done: {output / 'hero-prop.glb'}  ({credits})")
 

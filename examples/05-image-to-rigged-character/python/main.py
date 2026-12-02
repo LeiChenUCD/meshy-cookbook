@@ -125,9 +125,9 @@ def run(image: str | None = None, resume: bool = False, output: Path = OUTPUT, c
     client.download(result["basic_animations"]["walking_glb_url"], output / "walking.glb")
     client.download(result["basic_animations"]["running_glb_url"], output / "running.glb")
     credits = (
-        f"{model['consumed_credits'] + rig['consumed_credits']} credits total"
+        f"{Meshy.credits(model, rig)} credits total"
         if model is not None
-        else f"{rig['consumed_credits']} rig credits; model stage excluded"
+        else f"{Meshy.credits(rig)} rig credits; model stage excluded"
     )
     print(f"Done: {output / 'rigged-character.glb'}  ({credits})")
 

@@ -52,16 +52,14 @@ languages:
 estimates:
   credits: 35
   time_seconds:
-    min: 118
-    max: 203
-  basis: Two live runs on October 19, 2026, one per language, from a fresh copy of
-    the repository, on Meshy's new rigging engine. The model stage took 94–177 seconds
-    and rigging 14–16 seconds; 118–203 seconds from start to files on disk. Observed
-    range, not a service guarantee.
-last_verified: '2026-10-19'
-verification_note: Live Python and TypeScript runs on October 19, 2026, from a fresh
-  copy of the repository. Each cost 30 credits for the model and 5 for the rig, read
-  from consumed_credits. Neither run needed a resume.
+    min: 132
+    max: 132
+  basis: One live Python run on December 2, 2026. The model stage took 100 seconds
+    and rigging 19 seconds; 132 seconds from start to files on disk. Observed once,
+    not a service guarantee.
+last_verified: '2026-12-02'
+verification_note: Live Python run on December 2, 2026. It cost 30 credits for the
+  model and 5 for the rig, read from consumed_credits, and did not need a resume.
 previews:
 - path: input/concept-art.png
   alt: Included armored character concept art
@@ -70,7 +68,7 @@ previews:
   alt: Textured armored character in an A-pose
   role: result
 - path: assets/skeleton.svg
-  alt: Front view of the 24-joint skeleton inside the character's mesh
+  alt: Front view of the 28-joint skeleton inside the character's mesh
   role: skeleton
 - path: assets/walk-cycle.svg
   alt: Side view of the skeleton at six moments of the walking loop

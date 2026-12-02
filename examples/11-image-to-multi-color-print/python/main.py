@@ -128,9 +128,9 @@ def run(image: str | None = None, style: str | None = None, resume: bool = False
     task = client.wait(print_id, label="print")
     client.download(task["output"]["model_urls"]["3mf"], output / "multi-color-print.3mf")
     credits = (
-        f"{model['consumed_credits'] + task['consumed_credits']} credits total"
+        f"{Meshy.credits(model, task)} credits total"
         if model is not None
-        else f"{task['consumed_credits']} print credits; model stage excluded"
+        else f"{Meshy.credits(task)} print credits; model stage excluded"
     )
     print(f"Done: {output / 'multi-color-print.3mf'}  ({credits})")
 

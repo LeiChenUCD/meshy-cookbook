@@ -11,7 +11,7 @@ These files come from the live Python run of September 27, 2026 (image-to-3d tas
 | `roughness.jpg` | `python/output/roughness.png`, same treatment | `bf5091509e4015ffe7ca413db40ec3cbfdc5e8329d1170aa6f910ae2326a1c1a` |
 | `normal.jpg` | `python/output/normal.png`, same treatment | `d6c67c3173f722f9c8ded7200f65f95b9572fe3f249b0ee4f22db64d747578da` |
 
-The four texture previews are downscaled copies of the PNG maps Meshy returned under `texture_urls`. `restyled-prop.glb` carries JPEG copies of the same maps, with metallic and roughness combined into one image. No pixels were edited beyond scaling and JPEG compression.
+The four texture previews are downscaled copies of the PNG maps Meshy returned under `texture_urls`. That run's `restyled-prop.glb` carried JPEG copies of the same maps, with metallic and roughness combined into one image. The measurements under What you get come from a later run of the same prompt, on December 2, 2026. No pixels were edited beyond scaling and JPEG compression.
 
 See [input provenance](../input/SOURCES.md) for the sample input.
 

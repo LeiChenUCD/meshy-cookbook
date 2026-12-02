@@ -52,16 +52,17 @@ languages:
 estimates:
   credits: 15
   time_seconds:
-    min: 55
-    max: 57
-  basis: Two live runs on September 27, 2026, one per language, started together.
-    The model stage took about 3 seconds and retexturing 42–45 seconds, for 55–57
-    seconds from start to files on disk. Observed range, not a service guarantee.
-last_verified: '2026-09-27'
-verification_note: Live Python and TypeScript runs on September 27, 2026. Each cost
-  5 credits for the model stage and 10 for the retexture stage. A third retexture of
-  the Python run's oak task with enable_original_uv true, made for comparison, produced
-  the same 1,032-triangle, 1,262-vertex unwrap.
+    min: 42
+    max: 42
+  basis: One live Python run on December 2, 2026. The model stage took 3 seconds
+    and retexturing 31 seconds, for 42 seconds from start to files on disk. Observed
+    once, not a service guarantee.
+last_verified: '2026-12-02'
+verification_note: Live Python run on December 2, 2026. It cost 5 credits for the
+  model stage and 10 for the retexture stage. A second retexture of the same oak task
+  with uv_mode preserve, made for comparison, cost 10 credits and produced the same
+  1,088-triangle, 925-vertex unwrap. The pictured previews come from the September
+  27, 2026 run of the same prompt.
 previews:
 - path: input/low-poly-oak.png
   alt: Included oak concept image

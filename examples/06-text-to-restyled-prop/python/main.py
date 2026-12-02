@@ -140,9 +140,9 @@ def run(prompt: str | None = None, image: str | None = None, resume: bool = Fals
     client.download(textures["roughness"], output / "roughness.png")
     client.download(textures["normal"], output / "normal.png")
     credits = (
-        f"{model['consumed_credits'] + task['consumed_credits']} credits total"
+        f"{Meshy.credits(model, task)} credits total"
         if model is not None
-        else f"{task['consumed_credits']} retexture credits; model stage excluded"
+        else f"{Meshy.credits(task)} retexture credits; model stage excluded"
     )
     print(f"Done: {output / 'restyled-prop.glb'}  ({credits})")
 

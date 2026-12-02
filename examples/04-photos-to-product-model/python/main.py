@@ -39,4 +39,4 @@ client.download(task["output"]["model_urls"]["glb"], OUTPUT / "armchair.glb")
 client.download(task["output"]["model_urls"]["usdz"], OUTPUT / "armchair.usdz")
 for view, url in (task["output"].get("thumbnail_urls") or {}).items():
     client.download(url, OUTPUT / f"armchair-{view}.png")
-print(f"Done: {OUTPUT / 'armchair.glb'}  ({task['consumed_credits']} credits)")
+print(f"Done: {OUTPUT / 'armchair.glb'}  ({Meshy.credits(task)} credits)")

@@ -303,7 +303,7 @@ export async function run(screw?: string, image?: string, resume = false, output
     );
   }
   await writeFile(join(output, `printability-${state.screw}.json`), `${JSON.stringify(reports, null, 2)}\n`);
-  const credits = created ? `${model.consumed_credits} credits total` : "model stage excluded; the thread and the checks are free";
+  const credits = created ? `${Meshy.credits(model)} credits total` : "model stage excluded; the thread and the checks are free";
   console.log(`Done: ${knobFile}  (${credits})`);
 }
 

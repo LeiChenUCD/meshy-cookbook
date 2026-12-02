@@ -51,16 +51,16 @@ languages:
 estimates:
   credits: 35
   time_seconds:
-    min: 249
-    max: 257
-  basis: Two live runs on September 27, 2026, one per language, started together.
-    The model stage took 108–109 seconds and the remesh stage 133–139 seconds, for
-    249–257 seconds from start to files on disk. Observed range, not a service guarantee.
-last_verified: '2026-09-27'
-verification_note: Live Python and TypeScript runs on September 27, 2026. Each cost
-  30 credits for the dense model and 5 for the remesh. Four more remeshes of the
-  Python run's model task, at 2,000, 5,000 and 100,000 quad faces and 20,000 triangles,
-  were made for the comparison table at 5 credits each. Neither run needed a resume.
+    min: 210
+    max: 210
+  basis: One live Python run on December 2, 2026. The model stage took 78 seconds
+    and the remesh stage 125 seconds, for 210 seconds from start to files on disk.
+    Observed once, not a service guarantee.
+last_verified: '2026-12-02'
+verification_note: Live Python run on December 2, 2026. It cost 30 credits for the
+  dense model and 5 for the remesh. Four more remeshes of its model task, at 2,000,
+  5,000 and 100,000 quad faces and 20,000 triangles, were made for the comparison
+  table at 5 credits each. The run did not need a resume.
 previews:
 - path: input/sea-chest.png
   alt: Included sea chest concept image

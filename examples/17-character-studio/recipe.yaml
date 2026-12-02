@@ -118,28 +118,23 @@ app:
 estimates:
   credits: 38
   time_seconds:
-    min: 141
-    max: 217
-  basis: Two characters generated in the app on November 24, 2026, a robot barista
-    and a Viking, each charged 20, 10, 5 and 3 credits, read from consumed_credits.
-    Times run from the first task's creation to the idle clip's file on Meshy's storage,
-    141 and 217 seconds. In the robot run, library animations took 10 to 11 seconds
-    for 3 credits each and a described move about 30 seconds for 13. Observed range,
-    not a service guarantee.
-last_verified: '2026-11-24'
-verification_note: 'Two characters generated in the app''s live mode on November
-  24, 2026, before this recipe removed the app''s mock mode and demo reel; the Meshy
-  requests are unchanged. The tasks were read back from the Meshy API on November
-  24, 2026: each character was a text-to-3d preview (20 credits), refine (10), rigging
-  (5) and Idle animation, action 0 (3). The robot run also played three library animations
-  (3 credits each) and one described move (text-to-motion prime, 6 seconds, 10 credits,
-  then an animation task, 3). Stage times come from task creation times and the Last-Modified
-  time of each task''s GLB. The pictured stage is this recipe''s app in Chrome on macOS,
-  loading the robot run''s downloaded files. The AI director was not run with a model
-  for this recipe; the agent bridge it drives is covered by the app''s tests. The
-  app now paints the mesh with a Retexture task and reads every task from the v2
-  Tasks route. On December 2, 2026 the app''s server code made one character through
-  that flow outside the page, for 20, 10, 5 and 3 credits; the page was not run again.'
+    min: 160
+    max: 207
+  basis: Two characters made on December 2, 2026 through the app's server code, a
+    robot barista and a Viking, each charged 20, 10, 5 and 3 credits, read from consumed_credits.
+    Times run from the first task's creation to the idle task's finish, 160 and 207
+    seconds. In the robot run, library animations took 7 to 9 seconds for 3 credits
+    each and a described move 39 seconds for 13. Observed range, not a service guarantee.
+last_verified: '2026-12-02'
+verification_note: On December 2, 2026 the app's server code made two characters
+  through its Meshy flow outside the page, a robot barista and a Viking. Each was a
+  text-to-3d mesh (20 credits), a retexture (10), rigging (5) and the Idle animation,
+  action 0 (3), read from consumed_credits. The robot run also played three library
+  animations (3 credits each) and one described move (text-to-motion prime, 6 seconds,
+  10 credits, then an animation task, 3). Stage times come from task creation and
+  finish times. The page itself was last run on November 24, 2026, when the pictured
+  stage was captured in Chrome on macOS. The AI director was not run with a model
+  for this recipe; the agent bridge it drives is covered by the app's tests.
 previews:
 - path: assets/studio.png
   alt: Character Studio with a copper robot barista in a green apron standing idle

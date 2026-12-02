@@ -6,7 +6,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 
 const MODEL = "models/character.glb"; // written by npm run optimize, served from public/
-const RUN_SPEED = 2.2; // metres per second: how fast the run clip's feet push back on the ground, so they don't slide
+const RUN_SPEED = 2.4; // metres per second: how fast the run clip's feet push back on the ground, so they don't slide
 const FADE = 0.2; // seconds to blend from one clip into the next
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });

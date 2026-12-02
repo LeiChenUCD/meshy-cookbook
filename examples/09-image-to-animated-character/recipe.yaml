@@ -54,16 +54,15 @@ languages:
 estimates:
   credits: 44
   time_seconds:
-    min: 133
-    max: 147
-  basis: Two live runs on October 19, 2026, one per language, from a fresh copy of
-    the repository, on Meshy's new rigging engine. The model stage took 95–109 seconds,
-    rigging 14–15 seconds and the animation stage 11–12 seconds; 133–147 seconds from
-    start to files on disk. Observed range, not a service guarantee.
-last_verified: '2026-10-19'
-verification_note: Live Python and TypeScript runs on October 19, 2026, from a fresh
-  copy of the repository. Each cost 30 credits for the model, 5 for the rig and 9
-  for the three actions, read from consumed_credits. Neither run needed a resume.
+    min: 197
+    max: 197
+  basis: One live Python run on December 2, 2026. The model stage took 98 seconds,
+    rigging 18 seconds and the animation stage 70 seconds; 197 seconds from start to
+    files on disk. Observed once, not a service guarantee.
+last_verified: '2026-12-02'
+verification_note: Live Python run on December 2, 2026. It cost 30 credits for the
+  model, 5 for the rig and 9 for the three actions, read from consumed_credits, and
+  did not need a resume.
 previews:
 - path: input/concept-art.png
   alt: Included armored character concept art

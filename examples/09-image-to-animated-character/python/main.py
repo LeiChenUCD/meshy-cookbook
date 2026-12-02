@@ -169,11 +169,11 @@ def run(
     client.download(result["animation_glb_url"], output / "animated-character.glb")
     client.download(result["animation_fbx_url"], output / "animated-character.fbx")
     if model is not None:
-        credits = f"{model['consumed_credits'] + rig['consumed_credits'] + animation['consumed_credits']} credits total"
+        credits = f"{Meshy.credits(model, rig, animation)} credits total"
     elif rig is not None:
-        credits = f"{rig['consumed_credits'] + animation['consumed_credits']} credits for rig and animation; model stage excluded"
+        credits = f"{Meshy.credits(rig, animation)} credits for rig and animation; model stage excluded"
     else:
-        credits = f"{animation['consumed_credits']} animation credits; model and rig stages excluded"
+        credits = f"{Meshy.credits(animation)} animation credits; model and rig stages excluded"
     print(f"Done: {output / 'animated-character.glb'}  ({credits})")
 
 

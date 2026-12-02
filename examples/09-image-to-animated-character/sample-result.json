@@ -2,18 +2,19 @@
   "schema_version": 1,
   "slug": "image-to-animated-character",
   "historical_run": {
-    "documented_on": "2026-10-19",
+    "documented_on": "2026-12-02",
     "source": "README.md",
     "credits": 44,
-    "model": "Not reported: none of the image-to-3d, rigging or animation task responses includes a model field. ai_model was omitted on the model stage, which followed the API default; the rigging and animation endpoints have no model selection.",
-    "note": "Two live runs, one per language, on October 19, 2026, from a fresh copy of the repository, started at the same time, on Meshy's new rigging engine. Each consumed 30 credits (image-to-3d, a-pose, remeshed to 30,000, textured with PBR) + 5 credits (rigging, height_meters 1.8) + 9 credits (animations, action_ids [0, 466, 4]), read from consumed_credits. Model stage 95.2-108.5 s from start to finish, rigging 14.5 s, animation 11.0-11.7 s, no queue time; 126.9-140.3 s from the first task's creation to the last task's finish and 133-147 s wall from start to files on disk. Neither run needed a resume."
+    "model": "Not reported: the task object's input echoes only the parameters the recipe sent, and ai_model was omitted, so the model stage used the API default.",
+    "note": "One live Python run on December 2, 2026, on Meshy API v2 (image-to-3d task 01a2389e-32b4-73c4-8cd4-000ec1c81464, rigging task 01a2389f-b85c-703e-a3e3-0d14d72569fc, animation task 01a238a0-1a28-707f-b09d-776213d1a9b0). It consumed 30 credits (image-to-3d, a-pose, remeshed to 30,000, textured with texture_model meshy-7 and PBR) + 5 credits (rigging, height_meters 1.8, skeleton_template omitted) + 9 credits (animations, action_ids [0, 466, 4]), read from consumed_credits. Model stage 97.5 s from creation to finish, rigging 17.5 s, animation 69.7 s; 193.1 s from the first task's creation to the last task's finish and 196.6 s wall from start to files on disk. It did not need a resume."
   },
   "artifact_inspection": {
-    "inspected_on": "2026-10-19",
-    "method": "Local file byte count and SHA-256; GLB JSON accessors and mesh/material/image/skin/animation arrays; joint names from skins[0].joints; clip names and durations from animations[] and their sampler inputs; material texture slots decoded with gltf-transform and sharp; FBX texture references read from the binary.",
-    "note": "Python run artifacts (pictured). The TypeScript run produced a 5,193,200-byte GLB with 30,819 triangles, 37,306 vertices and the same 24-joint skeleton, and a 5,484,236-byte FBX; the Python FBX is 5,550,524 bytes. Both GLBs hold three animation clips named Idle (4.0 s), Regular_Jump (1.83 s) and Attack (2.8 s), in the order of action_ids, plus one embedded 2048 px base color JPEG and no PBR maps, although the rigging stage now keeps them (see cookbook 05). The clip names are the library key values. Model files are not published by this repository.",
+    "inspected_on": "2026-12-02",
+    "method": "Local file byte count and SHA-256; GLB JSON accessors and mesh/material/image/skin/animation arrays; joint names from skins[0].joints; clip lengths from the animation samplers; rest-pose bounds from the joint matrices and inverse bind matrices; the GLB and the FBX imported into Blender 5.0 for their actions, NLA tracks, armature and texture slots.",
+    "note": "Python run artifacts (pictured). The GLB holds one 30,683-triangle, 33,044-vertex mesh, one material with three 2048 x 2048 images (a JPEG base color, a PNG metallic-roughness map and a PNG normal map), one 28-joint Mixamo skin (27 joints named mixamorig:* and headfront) under an Armature node rotated 90 degrees about X, and three clips: Idle 4.000 s, Regular_Jump 1.867 s, Attack 2.800 s. The character stands 1.80 m tall on y = 0. Blender 5.0 imports the GLB as three actions with Idle active and three muted NLA tracks. The FBX holds the same mesh, a 28-bone armature, the same three clips as Armature|Idle, Armature|Regular_Jump and Armature|Attack, and four 2048 x 2048 textures (base color, metallic, roughness, normal). Model files are not published by this repository.",
     "artifacts": [
-      {"filename": "animated-character.glb", "format": "glb", "bytes": 5278236, "sha256": "4f3823e860d099dca814b5d54b52b8eef0a127eebd84a064536eb7d72e3f5142", "triangles": 30705, "vertices": 37488, "meshes": 1, "materials": 1, "embedded_images": 1, "skins": 1, "animations": 3}
+      {"filename": "animated-character.glb", "format": "glb", "bytes": 12557308, "sha256": "d7660dd9867c781ff7c5c897796a84abfe9500c3ec548ccc3303703de4132952", "triangles": 30683, "vertices": 33044, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 1, "animations": 3},
+      {"filename": "animated-character.fbx", "format": "fbx", "bytes": 12791116, "sha256": "df851ed73237a064592d2f885ee9be493fa01daf0ee0e9864d8a17bdd3552723", "triangles": 30683}
     ]
   }
 }

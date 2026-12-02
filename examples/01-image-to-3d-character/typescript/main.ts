@@ -19,4 +19,4 @@ const taskId = await client.create("image-to-3d", {
 const task = await client.wait(taskId);
 await client.download(task.output.model_urls.glb, join(OUTPUT, "character.glb"));
 await client.download(task.output.thumbnail_url, join(OUTPUT, "character-thumbnail.png"));
-console.log(`Done: ${join(OUTPUT, "character.glb")}  (${task.consumed_credits} credits)`);
+console.log(`Done: ${join(OUTPUT, "character.glb")}  (${Meshy.credits(task)} credits)`);

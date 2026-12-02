@@ -127,9 +127,9 @@ def run(prompt: str | None = None, resume: bool = False, output: Path = OUTPUT, 
     client.download(task["output"]["model_urls"]["glb"], output / "textured-prop.glb")
     client.download(task["output"]["thumbnail_url"], output / "textured-prop-thumbnail.png")
     credits = (
-        f"{mesh['consumed_credits'] + task['consumed_credits']} credits total"
+        f"{Meshy.credits(mesh, task)} credits total"
         if mesh is not None
-        else f"{task['consumed_credits']} texture credits; mesh stage excluded"
+        else f"{Meshy.credits(task)} texture credits; mesh stage excluded"
     )
     print(f"Done: {output / 'textured-prop.glb'}  ({credits})")
 

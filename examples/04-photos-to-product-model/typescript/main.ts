@@ -33,4 +33,4 @@ await client.download(task.output.model_urls.usdz!, join(OUTPUT, "armchair.usdz"
 for (const [view, url] of Object.entries(task.output.thumbnail_urls ?? {})) {
   await client.download(url, join(OUTPUT, `armchair-${view}.png`));
 }
-console.log(`Done: ${join(OUTPUT, "armchair.glb")}  (${task.consumed_credits} credits)`);
+console.log(`Done: ${join(OUTPUT, "armchair.glb")}  (${Meshy.credits(task)} credits)`);

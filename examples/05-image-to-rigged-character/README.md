@@ -4,9 +4,9 @@ Turn one character image into a 3D model with a skeleton inside it, plus a walki
 
 | Concept art | Generated model | Skeleton | Walking clip |
 |---|---|---|---|
-| ![Armored character concept art](input/concept-art.png) | ![Textured armored character in an A-pose](assets/result.png) | ![Front view of the 24-joint skeleton inside the character's mesh](assets/skeleton.svg) | ![Side view of the skeleton at six moments of the walking loop](assets/walk-cycle.svg) |
+| ![Armored character concept art](input/concept-art.png) | ![Textured armored character in an A-pose](assets/result.png) | ![Front view of the 28-joint skeleton inside the character's mesh](assets/skeleton.svg) | ![Side view of the skeleton at six moments of the walking loop](assets/walk-cycle.svg) |
 
-The skeleton and walk frames are drawn from a real result: **24 joints** and a **1.07-second** walking loop. [Preview provenance](assets/SOURCES.md).
+The skeleton and walk frames are drawn from a real result: **28 joints** and a **1.03-second** walking loop. [Preview provenance](assets/SOURCES.md).
 
 ## What you'll make
 
@@ -17,13 +17,13 @@ To get there, you'll:
 1. Give your coding agent the recipe and store your Meshy API key. No credits are spent.
 2. Check that the character image is one the rigger can work with.
 3. Start the run and approve the credit cost.
-4. Wait about two to three minutes while Meshy builds a 3D model in a pose made for rigging.
+4. Wait about two minutes while Meshy builds a 3D model in a pose made for rigging.
 5. Wait under a minute while Meshy adds the skeleton and the two animations.
 6. Open the result and watch it walk.
 
 - **Start with:** One PNG or JPEG of a standing humanoid character. The armored character shown above is included.
 - **Receive:** A rigged model (`rigged-character.glb` and `rigged-character.fbx`), two animated copies (`walking.glb`, `running.glb`), and a preview image.
-- **Allow:** about two to three and a half minutes for generation, plus time for first-time setup.
+- **Allow:** about two and a half minutes for generation, plus time for first-time setup.
 - **Budget:** about 35 Meshy credits for the default example: 30 to build the model and 5 to rig it.
 
 These are recorded sample costs and timings, not guarantees. Your generated result will vary. [Check current API pricing](https://docs.meshy.ai/en/api/pricing) before you run it.
@@ -82,7 +82,7 @@ Expect a quote of about 30 credits to build the model and 5 to rig it. Once you 
 
 ## Step 4: Meshy builds the model
 
-This stage takes about two to three minutes. Meshy reads the image and builds a complete mesh from it, including the back and sides the picture does not show, then generates its textures: a base color texture plus PBR maps, short for physically based rendering, which tell a viewer how the armor reflects light.
+This stage takes about two minutes. Meshy reads the image and builds a complete mesh from it, including the back and sides the picture does not show, then generates its textures: a base color texture plus PBR maps, short for physically based rendering, which tell a viewer how the armor reflects light.
 
 Two settings make this model different from a plain character model, and both exist for the rigger's sake:
 
@@ -99,14 +99,14 @@ As soon as this stage finishes, the recipe saves this preview as `character-thum
 
 This stage takes under a minute. Meshy takes the model it just built and:
 
-1. **Places a skeleton inside it.** The rig uses the Mixamo skeleton, a standard humanoid layout: hips and spine, neck and head, and on each side a shoulder, upper arm, forearm, hand, upper leg, lower leg, foot and toe. End joints at the top of the head, the hands and the toes mark where the body ends and move no part of the mesh, for 28 joints in all.
+1. **Places a skeleton inside it.** The rig uses the Mixamo skeleton, a standard humanoid layout: hips and spine, neck and head, a joint in front of the face, and on each side a shoulder, upper arm, forearm, hand, upper leg, lower leg, foot and toe. End joints at the top of the head, the hands and the toes mark where the body ends and move no part of the mesh, for 28 joints in all.
 2. **Attaches the mesh to the joints.** Every vertex of the mesh, meaning each corner point of its triangles, is told which joints move it and by how much. These are the skin weights, and they are what make the armor bend at the elbow instead of tearing apart.
 3. **Sets the size.** The recipe tells Meshy the character is 1.8 meters tall, so the model comes out at real-world scale and stands as tall as a person when it lands in a game engine.
 4. **Applies two animations.** Meshy returns the rigged model in two file formats, plus copies with a walking loop and a running loop already applied.
 
-| The 24-joint skeleton inside the finished model, drawn from a real result |
+| The 28-joint skeleton inside the finished model, drawn from a real result |
 |---|
-| ![Front view of the 24-joint skeleton inside the character's mesh](assets/skeleton.svg) |
+| ![Front view of the 28-joint skeleton inside the character's mesh](assets/skeleton.svg) |
 
 The three GLB files keep every texture from Step 4: the base color texture and the PBR maps. `rigged-character.fbx` embeds the same maps, with the metallic and roughness maps as separate images.
 
@@ -130,7 +130,7 @@ Help me watch output/walking.glb move. If Blender is installed, open the file th
 
 Watch the elbows, knees and shoulders as the character walks. Joints should bend where a person's would, and the armor should travel with the body. Some stretching where armor plates meet is normal for automatic rigging. Then import `running.glb` for the faster loop.
 
-| Six moments of the 1.07-second walking loop, seen from the side |
+| Six moments of the 1.03-second walking loop, seen from the side |
 |---|
 | ![Side view of the skeleton at six moments of the walking loop](assets/walk-cycle.svg) |
 
@@ -159,7 +159,7 @@ Save a copy of your first result before generating another version. Changing the
 **Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/rigging` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
-**Last verified run measurements:** October 19, 2026 · [Sample result](sample-result.json)
+**Last verified run measurements:** December 2, 2026 · [Sample result](sample-result.json)
 
 The rigging endpoint adds a humanoid skeleton and skin weights to a model Meshy already made, and returns walking and running clips with it. This recipe builds that model with `image-to-3d` using settings the rigger needs, then chains the two with `input_task_id`. See the [character recipe](../01-image-to-3d-character/) for the same image without rigging.
 
@@ -267,16 +267,16 @@ client.download(result["basic_animations"]["running_glb_url"], output / "running
 
 ## What you get
 
-These are measurements of the two recorded sample runs, one per language. The Python run's files are pictured above.
+These are measurements of the recorded Python run of December 2, 2026, whose files are pictured above.
 
 | File | Contents |
 |---|---|
-| `rigged-character.glb` | 30,670–30,909 triangles, 24 joints, three textures (a 2,048 px base color JPEG, a metallic-roughness JPEG and a normal map PNG), 12.3–13.0 MB |
-| `rigged-character.fbx` | The same mesh and skeleton with the base color texture only, 4.3–4.6 MB |
-| `walking.glb` | The same character and textures with a 1.07-second walking loop |
-| `running.glb` | The same character and textures with a 0.67-second running loop |
+| `rigged-character.glb` | 30,779 triangles, 28 joints, three 2,048 px textures (a base color JPEG, a metallic-roughness PNG and a normal map PNG), 12.0 MB |
+| `rigged-character.fbx` | The same mesh and skeleton with four 2,048 px textures (base color, metallic, roughness and normal), 11.5 MB |
+| `walking.glb` | The same character and textures with a 1.03-second walking loop |
+| `running.glb` | The same character and textures with a 0.63-second running loop |
 
-Those runs used Meshy's own skeleton, with humanoid names such as `Hips`, `LeftUpLeg`, `Spine` and `Head`. A run with the current code returns the default Mixamo skeleton instead: 28 joints named like `mixamorig:Hips` and `mixamorig:LeftUpLeg`, in meters, which engine retargeting tools can also map automatically. The rigger also returns FBX and armature-only GLB versions of both clips under `output.basic_animations`; add downloads for them if your pipeline needs them.
+The skeleton is the Mixamo skeleton, in meters: 27 joints named like `mixamorig:Hips` and `mixamorig:LeftUpLeg`, which engine retargeting tools can map automatically, and one named `headfront` in front of the face. The five end joints at the top of the head, the middle fingertips and the toes move no part of the mesh. The character stands 1.80 m tall with its feet at y = 0. The model stage took 100 seconds and rigging 19 seconds, and the run finished in 132 seconds from start to files on disk. The rigger also returns FBX and armature-only GLB versions of both clips under `output.basic_animations`; add downloads for them if your pipeline needs them.
 
 ## Parameters worth changing
 

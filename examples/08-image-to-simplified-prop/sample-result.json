@@ -2,19 +2,20 @@
   "schema_version": 1,
   "slug": "image-to-simplified-prop",
   "historical_run": {
-    "documented_on": "2026-09-27",
+    "documented_on": "2026-12-02",
     "source": "README.md",
     "credits": 35,
-    "model": "Not reported: neither the image-to-3d nor the remesh task response includes a model field. ai_model was omitted on the model stage, which followed the API default; the remesh endpoint has no model selection.",
-    "note": "Two live runs, one per language, on September 27, 2026, started together. Each consumed 30 credits (image-to-3d with should_texture and enable_pbr, GLB only) + 5 credits (remesh, quad topology, target_polycount 20000, GLB and FBX), read from consumed_credits. Model stage 107.8-108.8 s from creation to finish; remesh 132.6-138.9 s; 249-257 s wall from start to files on disk. Four extra remeshes of the Python run's model task (quad 2,000, 5,000 and 100,000; triangle 20,000) were made for the README's comparison table at 5 credits each; their measurements are in the README."
+    "model": "Not reported: the task object's input echoes only the parameters the recipe sent. ai_model was omitted on the model stage, which followed the API default, and texture_model was meshy-7; the remesh endpoint takes no model.",
+    "note": "One live Python run on December 2, 2026, on Meshy API v2 (image-to-3d task 01a2389e-32c4-7534-ba81-065b31fc976e, remesh task 01a2389f-7607-729a-a73a-f13c87f3937b). It consumed 30 credits (image-to-3d with texture_model meshy-7 and enable_pbr, GLB only) + 5 credits (remesh, quad topology, target_polycount 20000, GLB and FBX), read from consumed_credits. Model stage 77.6 s from creation to finish; remesh 125.0 s; 210 s wall from start to files on disk. Four extra remeshes of the model task (quad 2,000, 5,000 and 100,000, tasks 01a238a2-62e0-717c-ab4c-26a9375d7a1a, 01a238a2-62d5-7548-bf0a-55878a08fb57 and 01a238a2-62ec-7414-ad8a-860ad437798c; triangle 20,000, task 01a238a2-62ed-7530-acab-26a46674f397) were made the same day for the README's comparison table at 5 credits each; they took 118.3, 107.6, 145.7 and 84.0 s from creation to finish. The run did not need a resume."
   },
   "artifact_inspection": {
-    "inspected_on": "2026-09-27",
-    "method": "Local file byte count and SHA-256; GLB JSON accessors and mesh/material/image/skin/animation arrays; primitive attributes and POSITION extents; FBX polygon sides counted after import in Blender 5.2.",
-    "note": "Python run artifacts (pictured). The TypeScript run produced a 1,158,688-triangle, 44,751,024-byte dense GLB and a 39,978-triangle, 22,262,660-byte simplified GLB whose FBX holds 19,977 quads and 24 triangles. Both dense GLBs carry three embedded JPEG images; both simplified GLBs carry the same three maps re-baked as PNG (about 19.6 MB of the 20.7 MB file, with 1.1 MB of geometry), which is why the file only halves while the geometry shrinks by more than 30 times. The GLB stores each quad as two triangles; the FBX keeps the quads. All four models are about 1.90 m on the longest side. Model files are not published by this repository.",
+    "inspected_on": "2026-12-02",
+    "method": "Local file byte count and SHA-256; GLB JSON accessors and mesh/material/image/skin/animation arrays; embedded image headers; POSITION extents; FBX files imported into Blender 5.0 and their polygons counted by number of sides.",
+    "note": "Python run artifacts (pictured). The dense GLB embeds a JPEG base color and PNG metallic-roughness and normal maps (2048 x 2048); the remeshed GLBs embed three 2048 x 2048 PNGs. FBX face counts by setting: quad 2,000: 2,429 faces (2,365 quads, 64 triangles); quad 5,000: 5,670 (5,636 quads, 33 triangles, 1 five-sided face); quad 20,000: 19,833 (19,807 quads, 26 triangles); quad 100,000: 98,092 (95,201 quads, 1,985 triangles, 906 five-sided faces); triangle 20,000: 19,194 triangles. GLB triangles 4,794, 11,308, 39,640, 195,105 and 19,194; GLB sizes 15,158,360, 13,595,024, 13,983,136, 20,073,940 and 16,487,172 bytes. Every FBX embeds base color, metallic, roughness and normal textures at 2048 x 2048. Model files are not published by this repository.",
     "artifacts": [
-      {"filename": "dense-prop.glb", "format": "glb", "bytes": 49964712, "sha256": "dfcc754bdaab6b3ddcd342f2ae87284c5e567d050cbbd7ba765c5c92d91d5f7c", "triangles": 1329968, "vertices": 705150, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 0, "animations": 0},
-      {"filename": "simplified-prop.glb", "format": "glb", "bytes": 20729316, "sha256": "e0d3d86e02c6b3fb114fa3af2edf737c9e21e4a6130b43a2c210d6f424dd8464", "triangles": 39181, "vertices": 28362, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 0, "animations": 0}
+      {"filename": "dense-prop.glb", "format": "glb", "bytes": 52204684, "sha256": "241ef71a65c12aeb1a36cfb4f2a44ad4e489402176121dd46faa4295460a6e6b", "triangles": 1213860, "vertices": 729769, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 0, "animations": 0},
+      {"filename": "simplified-prop.glb", "format": "glb", "bytes": 13983136, "sha256": "db7c03a0b40817f840e20d2501c6c3ac3eac121bb11c9f9fdce63a0e4efde347", "triangles": 39640, "vertices": 29883, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 0, "animations": 0},
+      {"filename": "simplified-prop.fbx", "format": "fbx", "bytes": 12924508, "sha256": "37da5456b7a26ae4bf1590564254f26b3ed6a11a09acf21e1be08fbf25034d67", "triangles": 19833}
     ]
   }
 }

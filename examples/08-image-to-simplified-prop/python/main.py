@@ -130,9 +130,9 @@ def run(image: str | None = None, polycount: int | None = None, resume: bool = F
     client.download(task["output"]["model_urls"]["fbx"], output / "simplified-prop.fbx")
     client.download(task["output"]["thumbnail_url"], output / "simplified-prop-thumbnail.png")
     credits = (
-        f"{model['consumed_credits'] + task['consumed_credits']} credits total"
+        f"{Meshy.credits(model, task)} credits total"
         if model is not None
-        else f"{task['consumed_credits']} remesh credits; model stage excluded"
+        else f"{Meshy.credits(task)} remesh credits; model stage excluded"
     )
     print(f"Done: {output / 'simplified-prop.glb'}  ({credits})")
 

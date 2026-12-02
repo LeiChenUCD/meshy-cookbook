@@ -71,7 +71,7 @@ export interface Task {
   type: string;
   status: "PENDING" | "IN_PROGRESS" | "SUCCEEDED" | "FAILED" | "CANCELED";
   progress: number;
-  consumed_credits: number;
+  consumed_credits: number | null; // null when Meshy couldn't read the charge; get the task again
   task_error: { type: string; code: string | null; message: string; doc_url: string | null } | null;
   output: TaskOutput | null;
 }
@@ -124,6 +124,16 @@ export class Meshy {
     const key = apiKey ?? process.env.MESHY_API_KEY;
     if (!key) throw new Error("MESHY_API_KEY is not set. Copy .env.example to .env and paste your key.");
     this.headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+  }
+
+  /** The credits the tasks consumed, summed, or "unknown" when a task's `consumed_credits` is null. */
+  static credits(...tasks: Pick<Task, "consumed_credits">[]): string {
+    let total = 0;
+    for (const task of tasks) {
+      if (task.consumed_credits === null) return "unknown";
+      total += task.consumed_credits;
+    }
+    return String(total);
   }
 
   /** The endpoint's URL under /openapi/v2, such as `image-to-3d` or `print/analyze`. */

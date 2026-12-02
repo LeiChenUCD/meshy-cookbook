@@ -52,20 +52,18 @@ languages:
 estimates:
   credits: 20
   time_seconds:
-    min: 68
-    max: 71
-  basis: Two live runs on October 12, 2026, one per language, from fresh copies of
-    the repository, started 5 seconds apart. The model stage generated in 29–34 seconds,
-    the thread cut ran locally in about a second, and the two free printability checks
-    took about 16 seconds each, for 68–71 seconds from start to files on disk. Observed
-    range, not a service guarantee.
-last_verified: '2026-10-12'
-verification_note: Live Python and TypeScript runs on October 12, 2026, from fresh
-  copies of the repository with only the recipe's own requirements installed. Each
-  cost 20 credits for the mesh-only model, read from consumed_credits; all printability
-  checks consumed 0. Each run was then resumed with the M4 screw, which cut the second
-  thread from the same model and ran both checks again for no credits. Every check
-  reported healthy and watertight.
+    min: 62
+    max: 62
+  basis: One live Python run on December 2, 2026. The model stage took 27 seconds,
+    the thread cut ran locally in under a second, and the two free printability checks
+    took 12 to 13 seconds each, for 62 seconds from start to files on disk. Observed
+    once, not a service guarantee.
+last_verified: '2026-12-02'
+verification_note: Live Python run on December 2, 2026. It cost 20 credits for the
+  mesh-only model, read from consumed_credits; both printability checks consumed 0.
+  The run was then resumed with the M4 screw, which cut the second thread from the
+  same model and ran both checks again for no credits. Every check reported healthy
+  and watertight. The pictured previews come from the October 12, 2026 run.
 previews:
 - path: input/sunburst-knob.png
   alt: Included sunburst knob image, a brass Art Deco cabinet knob

@@ -168,6 +168,12 @@ test("every endpoint is under v2", () => {
   }
 });
 
+test("credits sum, and a null charge reads unknown", () => {
+  assert.equal(Meshy.credits({ consumed_credits: 30 }, { consumed_credits: 5 }), "35");
+  assert.equal(Meshy.credits({ consumed_credits: 0 }), "0");
+  assert.equal(Meshy.credits({ consumed_credits: 30 }, { consumed_credits: null }), "unknown");
+});
+
 test("create returns the task id and get reads the tasks route", async (context) => {
   context.mock.method(console, "log", () => {});
   const urls: string[] = [];

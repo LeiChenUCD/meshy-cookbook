@@ -123,8 +123,8 @@ export async function run(image?: string, resume = false, output = OUTPUT, clien
   await client.download(result.basic_animations.walking_glb_url, join(output, "walking.glb"));
   await client.download(result.basic_animations.running_glb_url, join(output, "running.glb"));
   const credits = model !== undefined
-    ? `${model.consumed_credits + rig.consumed_credits} credits total`
-    : `${rig.consumed_credits} rig credits; model stage excluded`;
+    ? `${Meshy.credits(model, rig)} credits total`
+    : `${Meshy.credits(rig)} rig credits; model stage excluded`;
   console.log(`Done: ${join(output, "rigged-character.glb")}  (${credits})`);
 }
 

@@ -2,20 +2,21 @@
   "schema_version": 1,
   "slug": "image-to-rigged-character",
   "historical_run": {
-    "documented_on": "2026-10-19",
+    "documented_on": "2026-12-02",
     "source": "README.md",
     "credits": 35,
-    "model": "Not reported: neither the image-to-3d nor the rigging task response included a model field. ai_model was omitted, so the model stage used the API default.",
-    "note": "Two live runs, one per language, on October 19, 2026, from a fresh copy of the repository, on Meshy's new rigging engine. Each consumed 30 credits (image-to-3d) + 5 credits (rigging), read from consumed_credits. Model stage 93.9-176.9 s from start to finish, rigging 14.1-16.1 s, no queue time; 114.2-195.9 s from the first task's creation to the last task's finish and 118-203 s wall from start to files on disk. Neither run needed a resume."
+    "model": "Not reported: the task object's input echoes only the parameters the recipe sent, and ai_model was omitted, so the model stage used the API default.",
+    "note": "One live Python run on December 2, 2026, on Meshy API v2 (image-to-3d task 01a2389e-32c1-71b8-8ef8-f9aabd5dfeca, rigging task 01a2389f-c4da-770d-879d-2d188e037614). It consumed 30 credits (image-to-3d, a-pose, remeshed to 30,000, textured with texture_model meshy-7 and PBR) + 5 credits (rigging, height_meters 1.8, skeleton_template omitted), read from consumed_credits. Model stage 99.6 s from creation to finish, rigging 18.7 s; 125.9 s from the first task's creation to the last task's finish and 131.5 s wall from start to files on disk. It did not need a resume."
   },
   "artifact_inspection": {
-    "inspected_on": "2026-10-19",
-    "method": "Local file byte count and SHA-256; GLB JSON accessors and mesh/material/image/skin/animation arrays; joint names from skins[0].joints; material texture slots, formats and sizes decoded with gltf-transform and sharp; FBX texture references read from the binary.",
-    "note": "Python run artifacts (pictured). The TypeScript run produced 30,909 triangles, 48,053 vertices, the same 24-joint skeleton and a 12,992,100-byte rigged GLB. Every GLB embeds three textures: a 2048 px base color JPEG, a metallic-roughness JPEG and a normal map PNG, with TANGENT attributes. The FBX files (4,635,644 and 4,347,692 bytes) reference only the base color texture. Walking loop 1.07 s, running loop 0.67 s. Model files are not published by this repository.",
+    "inspected_on": "2026-12-02",
+    "method": "Local file byte count and SHA-256; GLB JSON accessors and mesh/material/image/skin/animation arrays; joint names and parents from skins[0].joints and the node tree; skin weights per joint from JOINTS_0 and WEIGHTS_0; embedded image headers; rest-pose bounds from the joint matrices and inverse bind matrices; the FBX imported into Blender 5.0 for its mesh, armature and texture slots.",
+    "note": "Python run artifacts (pictured). Every GLB holds one 30,779-triangle, 33,734-vertex mesh with TANGENT attributes, one material with three 2048 x 2048 images (a JPEG base color, a PNG metallic-roughness map and a PNG normal map) and one 28-joint Mixamo skin: 27 joints named mixamorig:* and headfront; the five end joints (HeadTop_End, LeftHandMiddle4, RightHandMiddle4, LeftToe_End, RightToe_End) have no skin weights. The character stands 1.80 m tall on y = 0 under an Armature node with no rotation or scale. Walking loop 1.033 s, running loop 0.633 s. The FBX holds the same mesh as 30,779 triangles, a 28-bone armature and four 2048 x 2048 textures (base color, metallic, roughness, normal). Model files are not published by this repository.",
     "artifacts": [
-      {"filename": "rigged-character.glb", "format": "glb", "bytes": 12278424, "sha256": "f0054bea8bb93b39dd6d4aed7b49f3f3933c68c9f86ecc8a82819ed0a1e32f22", "triangles": 30670, "vertices": 35584, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 1, "animations": 1},
-      {"filename": "walking.glb", "format": "glb", "bytes": 12259128, "sha256": "51e08a1deddcf8dc22606ac962af552803c2382c4f2209ac73774c646e7b6eea", "triangles": 30670, "vertices": 35584, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 1, "animations": 1},
-      {"filename": "running.glb", "format": "glb", "bytes": 12248532, "sha256": "4be3549b8a095bcabd8226a55f3506ae607bda4a48e399d5570dccf9f61b9ba2", "triangles": 30670, "vertices": 35584, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 1, "animations": 1}
+      {"filename": "rigged-character.glb", "format": "glb", "bytes": 11993888, "sha256": "dfc1439b2ff7b805b90de1fd17cbbb8a04a2d69a3a9a4402f49791216f73eafc", "triangles": 30779, "vertices": 33734, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 1, "animations": 0},
+      {"filename": "rigged-character.fbx", "format": "fbx", "bytes": 11493804, "sha256": "4b2d8bb0eff176e91174479b56442eb57ce14ae425980e25f4a2fb5ee408cf74", "triangles": 30779},
+      {"filename": "walking.glb", "format": "glb", "bytes": 12086092, "sha256": "ca8318bd4649b8f6fc09bf24c90ed150131e2703962a6033295ef3b7b622e769", "triangles": 30779, "vertices": 33734, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 1, "animations": 1},
+      {"filename": "running.glb", "format": "glb", "bytes": 12065868, "sha256": "f29a00336a38ea0357c9556094a6b66a6582422a489cdf28c345bfebd5d76089", "triangles": 30779, "vertices": 33734, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 1, "animations": 1}
     ]
   }
 }

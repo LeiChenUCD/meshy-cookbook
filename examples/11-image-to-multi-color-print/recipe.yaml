@@ -53,19 +53,18 @@ languages:
 estimates:
   credits: 40
   time_seconds:
-    min: 170
-    max: 183
-  basis: Two live runs on September 27, 2026, one per language, from fresh copies of
-    the repository, started 165 seconds apart. The model stage took 140–161 seconds
-    and the conversion 15–17 seconds, for 170–183 seconds from start to files on disk.
-    Observed range, not a service guarantee.
-last_verified: '2026-09-27'
-verification_note: Live Python and TypeScript runs on September 27, 2026, from fresh
-  copies of the repository. Each cost 30 credits for the textured model and 10 for
-  the multi-color conversion, read from consumed_credits. One more conversion of the
-  Python run's model task in the cartoon style, 10 credits, was made for the style
-  comparison figure. Neither run needed a resume. A free probe the same day confirmed
-  that an untextured model task is rejected with 400 before anything is charged.
+    min: 96
+    max: 96
+  basis: One live Python run on December 2, 2026. The model stage took 70 seconds
+    and the conversion 17 seconds, for 96 seconds from start to files on disk. Observed
+    once, not a service guarantee.
+last_verified: '2026-12-02'
+verification_note: Live Python run on December 2, 2026. It cost 30 credits for the
+  textured model and 10 for the multi-color conversion, read from consumed_credits,
+  and did not need a resume. One more conversion of its model task in the cartoon
+  style, 10 credits, was made for the style comparison. A probe the same day confirmed
+  that an untextured model task is rejected with 400 before anything is charged. The
+  pictured previews come from the September 27, 2026 run.
 previews:
 - path: input/sea-chest.png
   alt: Included sea chest concept image

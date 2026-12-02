@@ -215,7 +215,7 @@ task = client.wait(task_id)
 ```python
 client.download(task["output"]["model_urls"]["glb"], OUTPUT / "low-poly-prop.glb")
 client.download(task["output"]["thumbnail_url"], OUTPUT / "low-poly-prop-thumbnail.png")
-print(f"Done: {OUTPUT / 'low-poly-prop.glb'}  ({task['consumed_credits']} credits)")
+print(f"Done: {OUTPUT / 'low-poly-prop.glb'}  ({Meshy.credits(task)} credits)")
 ```
 
    The output has no UVs or textures. To separate disconnected pieces in Blender, use Edit Mode → Mesh → Separate → By Loose Parts, then give each part its own flat material to color it.
