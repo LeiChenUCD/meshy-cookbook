@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Meshy, MeshyAPIError, type Task } from "../../../shared/typescript/meshy.js";
+import { Meshy, MeshyAPIError, type FinishedTask } from "../../../shared/typescript/meshy.js";
 
 const DIRECTORY = import.meta.dirname;
 const SAMPLE_DESCRIPTION =
@@ -108,19 +108,19 @@ export async function run(description?: string, reference?: string, resume = fal
         + "single object, no props, no text",
       reference_image_urls: [referenceUrl],
       aspect_ratio: "1:1",
+      background: "opaque",
     }));
     state.concept_task_id = conceptId;
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  let concept: Task | undefined;
+  let concept: FinishedTask | undefined;
   let meshId = state.mesh_task_id;
   if (meshId === null) {
-    concept = await client.wait("image-to-image", conceptId, "concept");
-    await client.download(concept.image_urls[0], join(output, "prop-concept.png"));
+    concept = await client.wait(conceptId, "concept");
+    await client.download(concept.output.image_urls[0], join(output, "prop-concept.png"));
     meshId = await createStage(checkpoint, state, "mesh", () => client.create("image-to-3d", {
       input_task_id: conceptId,
-      model_type: "smart-topology",
       ai_model: "meshy-t2.5",
       target_polycount: 5000,
       should_texture: false,
@@ -130,16 +130,16 @@ export async function run(description?: string, reference?: string, resume = fal
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  let mesh: Task | undefined;
+  let mesh: FinishedTask | undefined;
   let textureId = state.texture_task_id;
   if (textureId === null) {
-    mesh = await client.wait("image-to-3d", meshId, "mesh");
+    mesh = await client.wait(meshId, "mesh");
     // Retexture takes no image task ID, and the concept's signed link expires, so send the saved file.
     const conceptUrl = await Meshy.dataUri(join(output, "prop-concept.png"));
     textureId = await createStage(checkpoint, state, "texture", () => client.create("retexture", {
       input_task_id: meshId,
-      ai_model: "meshy-n1",
-      image_style_url: conceptUrl,
+      texture_model: "meshy-n1",
+      texture_image_url: conceptUrl,
       enable_pbr: false,
       target_formats: ["glb"],
     }));
@@ -147,9 +147,9 @@ export async function run(description?: string, reference?: string, resume = fal
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  const texture = await client.wait("retexture", textureId, "texture");
-  await client.download(texture.model_urls.glb, join(output, "prop.glb"));
-  await client.download(texture.thumbnail_url, join(output, "prop-thumbnail.png"));
+  const texture = await client.wait(textureId, "texture");
+  await client.download(texture.output.model_urls.glb, join(output, "prop.glb"));
+  await client.download(texture.output.thumbnail_url, join(output, "prop-thumbnail.png"));
   const credits = concept !== undefined && mesh !== undefined
     ? `${concept.consumed_credits + mesh.consumed_credits + texture.consumed_credits} credits total`
     : mesh !== undefined

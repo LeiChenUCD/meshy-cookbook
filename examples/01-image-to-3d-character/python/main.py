@@ -17,11 +17,12 @@ task_id = client.create(
     {
         "image_url": Meshy.data_uri(INPUT),
         "should_texture": True,
+        "texture_model": "meshy-7",
         "enable_pbr": True,
         "target_formats": ["glb"],
     },
 )
-task = client.wait("image-to-3d", task_id)
-client.download(task["model_urls"]["glb"], OUTPUT / "character.glb")
-client.download(task["thumbnail_url"], OUTPUT / "character-thumbnail.png")
+task = client.wait(task_id)
+client.download(task["output"]["model_urls"]["glb"], OUTPUT / "character.glb")
+client.download(task["output"]["thumbnail_url"], OUTPUT / "character-thumbnail.png")
 print(f"Done: {OUTPUT / 'character.glb'}  ({task['consumed_credits']} credits)")

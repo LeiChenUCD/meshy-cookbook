@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Meshy, MeshyAPIError, type RiggingResult, type Task } from "../../../shared/typescript/meshy.js";
+import { Meshy, MeshyAPIError, type RiggingOutput, type FinishedTask } from "../../../shared/typescript/meshy.js";
 
 const DIRECTORY = import.meta.dirname;
 const SAMPLE = join(DIRECTORY, "../input/concept-art.png");
@@ -95,6 +95,7 @@ export async function run(image?: string, resume = false, output = OUTPUT, clien
       should_remesh: true,
       target_polycount: 30000,
       should_texture: true,
+      texture_model: "meshy-7",
       enable_pbr: true,
       target_formats: ["glb"],
     }));
@@ -102,11 +103,11 @@ export async function run(image?: string, resume = false, output = OUTPUT, clien
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  let model: Task | undefined;
+  let model: FinishedTask | undefined;
   let rigId = state.rig_task_id;
   if (rigId === null) {
-    model = await client.wait("image-to-3d", modelId, "model");
-    await client.download(model.thumbnail_url, join(output, "character-thumbnail.png"));
+    model = await client.wait(modelId, "model");
+    await client.download(model.output.thumbnail_url, join(output, "character-thumbnail.png"));
     rigId = await createStage(checkpoint, state, "rig", () => client.create("rigging", {
       input_task_id: modelId,
       height_meters: 1.8,
@@ -115,8 +116,8 @@ export async function run(image?: string, resume = false, output = OUTPUT, clien
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  const rig = await client.wait("rigging", rigId, "rig");
-  const result = rig.result as RiggingResult;
+  const rig = await client.wait(rigId, "rig");
+  const result = rig.output as RiggingOutput;
   await client.download(result.rigged_character_glb_url, join(output, "rigged-character.glb"));
   await client.download(result.rigged_character_fbx_url, join(output, "rigged-character.fbx"));
   await client.download(result.basic_animations.walking_glb_url, join(output, "walking.glb"));

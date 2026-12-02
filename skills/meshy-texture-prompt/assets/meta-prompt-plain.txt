@@ -11,7 +11,7 @@ Rules:
 8. End with the finish of each material: matte, satin, glossy, polished.
 9. Leave out shape changes, lighting, shadows and background.
 10. Keep the prompt under 800 characters.
-11. Put "PBR maps: on" on the Settings line when the model has metal parts or mixes metal and non-metal.
+11. Always put "Texture model: Meshy 7" on the Settings line. Add "PBR maps: on" when the model has metal parts or mixes metal and non-metal.
 12. If the idea leaves out something the prompt needs, choose a value and put it on the Assumptions line.
 
 Reply with these lines and nothing else. Always include the Prompt and Settings lines, and leave out any other line that would be empty. Keep each line's content on that one line: no bullet lists, no line breaks inside a line, and no other text.

@@ -14,13 +14,12 @@ from pathlib import Path
 import requests
 from dotenv import find_dotenv, load_dotenv
 
-BASE_URL = "https://api.meshy.ai/openapi"
-VERSIONS = {"text-to-3d": "v2"}  # every other endpoint is served under v1
+BASE_URL = "https://api.meshy.ai/openapi/v2"
 POLL_SECONDS = 5
 
 
 def retry_after(response, default: float) -> float:
-    """Seconds from Meshy's Retry-After header, or `default` when it is missing (docs.meshy.ai/en/api/rate-limits)."""
+    """Seconds from Meshy's Retry-After header, or `default` when it is missing (docs.meshy.ai/en/api/v2/rate-limits)."""
     try:
         return max(0.0, float(response.headers.get("Retry-After", "")))
     except ValueError:
@@ -28,7 +27,7 @@ def retry_after(response, default: float) -> float:
 
 
 class MeshyAPIError(Exception):
-    """Non-2xx response from the Meshy API. Carries `status` and `body`."""
+    """Non-2xx response from the Meshy API. Carries `status` and `body`, whose `code` says what went wrong (docs.meshy.ai/en/api/v2/errors)."""
 
     def __init__(self, status: int, body: str) -> None:
         super().__init__(f"Meshy API returned {status}: {body}")
@@ -61,7 +60,7 @@ class MeshyTimeoutError(TimeoutError):
 
 
 class Meshy:
-    """Thin client over POST /<endpoint>, GET /<endpoint>/:id, and result downloads."""
+    """Thin client over POST /openapi/v2/<endpoint>, GET /openapi/v2/tasks/:id, and result downloads."""
 
     def __init__(
         self, api_key: str | None = None, env_file: Path | None = None
@@ -79,11 +78,11 @@ class Meshy:
 
     @staticmethod
     def url(endpoint: str) -> str:
-        """The endpoint's URL: text-to-3d is under /openapi/v2, everything else under /openapi/v1."""
-        return f"{BASE_URL}/{VERSIONS.get(endpoint, 'v1')}/{endpoint}"
+        """The endpoint's URL under /openapi/v2, such as `image-to-3d` or `print/analyze`."""
+        return f"{BASE_URL}/{endpoint}"
 
     def create(self, endpoint: str, payload: dict) -> str:
-        """POST `payload` to /<endpoint>; print and return the task id. Retries 429 three times, waiting as long as Retry-After asks."""
+        """POST `payload` to /openapi/v2/<endpoint>; print and return the new task's `id`. Retries 429 three times, waiting as long as Retry-After asks."""
         # A slow answer still creates a paid task, so wait long before giving up.
         post = lambda: self.session.post(self.url(endpoint), json=payload, timeout=180)
         response = post()
@@ -94,22 +93,22 @@ class Meshy:
             response = post()
         if not response.ok:
             raise MeshyAPIError(response.status_code, response.text)
-        task_id = response.json()["result"]
+        task_id = response.json()["id"]
         print(f"Created {endpoint} task {task_id}", flush=True)
         return task_id
 
-    def get(self, endpoint: str, task_id: str) -> dict:
-        """GET /<endpoint>/<task_id> and return the task object."""
-        response = self.session.get(f"{self.url(endpoint)}/{task_id}", timeout=60)
+    def get(self, task_id: str) -> dict:
+        """GET /openapi/v2/tasks/<task_id> and return the task object. Its results are under `output`."""
+        response = self.session.get(f"{BASE_URL}/tasks/{task_id}", timeout=60)
         self.poll_seconds = retry_after(response, POLL_SECONDS)
         if not response.ok:
             raise MeshyAPIError(response.status_code, response.text)
         return response.json()
 
-    def wait(
-        self, endpoint: str, task_id: str, label: str = "", timeout: float = 3600
-    ) -> dict:
-        """Poll at Meshy's Retry-After interval (5 s without one), printing progress (prefixed by `label`), until SUCCEEDED.
+    def wait(self, task_id: str, label: str = "", timeout: float = 3600) -> dict:
+        """Poll the task at Meshy's Retry-After interval (5 s without one), printing progress (prefixed by `label`), until SUCCEEDED.
+
+        Returns the task object; its results, such as `output["model_urls"]["glb"]`, are under `output`.
 
         The 60-minute default follows Meshy's advice to wait at least that long before giving up on a task.
 
@@ -122,7 +121,7 @@ class Meshy:
         failures = 0
         while True:
             try:
-                task = self.get(endpoint, task_id)
+                task = self.get(task_id)
                 failures = 0
             except (requests.RequestException, MeshyAPIError) as error:
                 transient = (

@@ -75,7 +75,7 @@ The order matters: the page takes the first clip as the idle, the second as the 
 Browse the [Animation Library](https://docs.meshy.ai/en/api/animation-library) to see a looping preview of every action. An in-place action shows the same preview as its moving version, so check the key, not the picture. Or ask your agent to list the in-place actions. Listing the library is free; only applying an action costs credits.
 
 ```text
-Without spending any credits, show me the in-place actions in Meshy's animation library for cookbook 13. Call GET https://api.meshy.ai/openapi/v1/animations/library with the key from my local .env file and search=inplace, and show me the action ids, names and keys of the runs and walks it returns as a short table. Then confirm the three actions the recipe uses by default: Idle (0), Run Fast 10 in place (657) and Attack (4).
+Without spending any credits, show me the in-place actions in Meshy's animation library for cookbook 13. Call GET https://api.meshy.ai/openapi/v2/animations/library with the key from my local .env file and search=inplace, and show me the action ids, names and keys of the runs and walks it returns as a short table. Then confirm the three actions the recipe uses by default: Idle (0), Run Fast 10 in place (657) and Attack (4).
 ```
 
 Every action costs 3 credits, whatever the length of its clip. For this walkthrough, keep the default three. [Try your own idea](#try-your-own-idea) covers choosing other actions once you have seen a full run.
@@ -94,8 +94,8 @@ Expect a quote of about 30 credits to build the model, 5 to rig it and 9 for the
 
 This stage takes about two and a half minutes and repeats the three stages of the [animated character recipe](../09-image-to-animated-character/), with two settings changed for the web.
 
-- **Build the model.** About two minutes. Meshy reads the image and builds a complete mesh from it, including the back and sides the picture does not show. The recipe asks for an A-pose, with the arms angled down and away from the body, so the rigger can find shoulders, elbows and hands. It simplifies the mesh to about 15,000 triangles, the flat polygons a mesh is made of, half of what cookbook 09 uses, because a browser draws every triangle of every model on every frame. It generates only the base color texture, the image that gives the mesh its colors. The animated file keeps only that texture, so the PBR maps cookbook 09 asks for, which tell a viewer how the surface reflects light, would be dropped anyway.
-- **Rig it.** About ten seconds. Meshy places a skeleton of 24 joints inside the mesh, computes the skin weights, and scales the character to 1.8 meters tall.
+- **Build the model.** About two minutes. Meshy reads the image and builds a complete mesh from it, including the back and sides the picture does not show. The recipe asks for an A-pose, with the arms angled down and away from the body, so the rigger can find shoulders, elbows and hands. It simplifies the mesh to about 15,000 triangles, the flat polygons a mesh is made of, half of what cookbook 09 uses, because a browser draws every triangle of every model on every frame. It generates only the base color texture, the image that gives the mesh its colors, and skips the PBR maps cookbook 09 asks for, which tell a viewer how the surface reflects light, because every extra image adds to what the browser downloads.
+- **Rig it.** About ten seconds. Meshy places the Mixamo skeleton, 28 joints, inside the mesh, computes the skin weights, and scales the character to 1.8 meters tall.
 - **Add the clips.** About ten seconds. Meshy fits each of the three motions onto your character's skeleton, which is called retargeting, and saves them as three named clips in one GLB, in the order you chose.
 
 | The model before rigging, in its A-pose |
@@ -123,7 +123,7 @@ The script, `web/optimize.mjs`, does three things:
 | File | `animated-character.glb` | `character.glb` |
 | Size | about 3.8 MB | about 0.6 MB |
 | Base color texture | 2,048 px JPEG, about 2.4 MB | 1,024 px WebP, about 80 KB |
-| Triangles, joints, clips | about 15,500, 24, three | the same |
+| Triangles, joints, clips | about 15,500, 28, three | the same |
 
 The new file goes to `web/public/models/character.glb`, where the page loads it. Keep `animated-character.glb` as well: it is the copy to bring into Blender or a game engine.
 
@@ -192,7 +192,7 @@ Save a copy of your first result before generating another version. Every new ru
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`, then `POST /openapi/v1/rigging` → `GET /openapi/v1/rigging/:id`, then `POST /openapi/v1/animations` → `GET /openapi/v1/animations/:id`\
+**Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/rigging` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/animations` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+) · the page: JavaScript with three.js 0.186 and Vite 8 (Node 22.12+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts) · [Page](web/main.js) · [Shrink script](web/optimize.mjs)\
 **Last verified run measurements:** October 19, 2026 · [Sample result](sample-result.json)
@@ -264,7 +264,7 @@ If execution stops while a create request is in flight, the checkpoint may conta
 
 The excerpts below show the API calls from the Python runner, then the two local steps. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each stage and skip creation when resuming a saved task.
 
-1. **Build a model the rigger can use.** `client.create` POSTs the image to `/openapi/v1/image-to-3d` in an A-pose, remeshed to about 15,000 triangles, with a base color texture and no PBR maps.
+1. **Build a model the rigger can use.** `client.create` POSTs the image to `/openapi/v2/image-to-3d` in an A-pose, remeshed to about 15,000 triangles, with a Meshy 7 base color texture and no PBR maps.
 
 ```python
 model_id = client.create(
@@ -275,20 +275,21 @@ model_id = client.create(
         "should_remesh": True,
         "target_polycount": 15000,
         "should_texture": True,
+        "texture_model": "meshy-7",
         "enable_pbr": False,
         "target_formats": ["glb"],
     },
 )
 ```
 
-2. **Wait for the model and save its preview.** `client.wait` GETs `/openapi/v1/image-to-3d/:id` until the model is ready.
+2. **Wait for the model and save its preview.** `client.wait` GETs `/openapi/v2/tasks/:id` until the model is ready. Every task's results are under `output`.
 
 ```python
-model = client.wait("image-to-3d", model_id, label="model")
-client.download(model["thumbnail_url"], output / "character-thumbnail.png")
+model = client.wait(model_id, label="model")
+client.download(model["output"]["thumbnail_url"], output / "character-thumbnail.png")
 ```
 
-3. **Rig the model.** `client.create` POSTs to `/openapi/v1/rigging` with `input_task_id` pointing at the model task.
+3. **Rig the model.** `client.create` POSTs to `/openapi/v2/rigging` with `input_task_id` pointing at the model task.
 
 ```python
 rig_id = client.create(
@@ -300,10 +301,10 @@ rig_id = client.create(
 )
 ```
 
-4. **Apply the actions.** Once the rig task has succeeded, `client.create` POSTs to `/openapi/v1/animations` with `rig_task_id` and the three action ids.
+4. **Apply the actions.** Once the rig task has succeeded, `client.create` POSTs to `/openapi/v2/animations` with `rig_task_id` and the three action ids.
 
 ```python
-rig = client.wait("rigging", rig_id, label="rig")
+rig = client.wait(rig_id, label="rig")
 ```
 
 ```python
@@ -321,8 +322,8 @@ animation_id = client.create(
 5. **Download the animated character.** With `action_ids`, `animation_glb_url` points at one GLB that holds every clip in the order given.
 
 ```python
-animation = client.wait("animations", animation_id, label="animation")
-result = animation["result"]
+animation = client.wait(animation_id, label="animation")
+result = animation["output"]
 client.download(result["animation_glb_url"], output / "animated-character.glb")
 ```
 
@@ -369,18 +370,20 @@ These are measurements of the two recorded sample runs, one per language. The Py
 
 The three clips are named `Idle` (4.0 seconds), `run_fast_10_inplace` (0.8 seconds) and `Attack` (2.8 seconds), in the order of `action_ids`: the names are the library `key` values. In `run_fast_10_inplace` the hips stay within 2.5 cm forward and back and end where they start, so the clip plays in place. The feet move backward at about 2.1 m/s while they touch the ground, which sets `RUN_SPEED` in `web/main.js` to 2.2. The model stage took 105–112 seconds, rigging 10–11 seconds and the animation stage 8 seconds, 137–141 seconds end to end. Compressing took under 2 seconds.
 
-The GLB's root node, `Armature`, is scaled 0.01, with the bones in centimeters and the mesh in meters. three.js 0.186 and Blender 5.2 both show the character 1.8 meters tall, and `Box3.setFromObject` measures it correctly, so the page needs no scale fix. Blender 5.2 also opens the meshopt-compressed `character.glb`.
+In those runs the GLB's root node, `Armature`, was scaled 0.01, with the bones in centimeters and the mesh in meters, and the skeleton had 24 joints. three.js 0.186 and Blender 5.2 both showed the character 1.8 meters tall, and `Box3.setFromObject` measured it correctly, so the page needs no scale fix. A run with the current code returns the default Mixamo skeleton instead: 28 joints in meters, under an `Armature` node turned a quarter turn about X with no scale, and the character still stands 1.8 meters tall on y = 0, with the three clips in the same order. Blender 5.2 also opens the meshopt-compressed `character.glb`.
 
 ## Parameters worth changing
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`action_ids`](https://docs.meshy.ai/en/api/animation#create-an-animation-task) (animations) | `[0, 657, 4]` | Three unique ids from the library, 3 credits each, in the order idle, run, attack. Pick a run whose key ends in `inplace` |
-| [`target_polycount`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `15000` | Triangles in the character. Lower draws faster in the browser; the rigger refuses meshes over 300,000 |
-| [`enable_pbr`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `false` | The animated file keeps only the base color texture, so PBR maps would be dropped |
-| [`height_meters`](https://docs.meshy.ai/en/api/rigging#create-a-rigging-task) (rigging) | `1.8` | Character height in meters. The API default is 1.7 |
+| [`action_ids`](https://docs.meshy.ai/en/api/v2/animation#create-an-animation-task) (animations) | `[0, 657, 4]` | Three unique ids from the library, 3 credits each, in the order idle, run, attack. Pick a run whose key ends in `inplace` |
+| [`target_polycount`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `15000` | Triangles in the character. Lower draws faster in the browser; the rigger refuses meshes over 380,000 triangles |
+| [`enable_pbr`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `false` | Base color only keeps the download small. `true` adds metallic, roughness and normal maps, which the animated file keeps |
+| [`texture_model`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"meshy-7"` | Required for a textured model. `"meshy-n1"` paints stylized color with fewer seams, which suits many game characters. See [Choose by project](https://docs.meshy.ai/en/api/v2/models#choose-by-project) |
+| [`height_meters`](https://docs.meshy.ai/en/api/v2/rigging#create-a-rigging-task) (rigging) | `1.8` | Character height in meters. Without it, the character keeps the size the model stage gave it |
+| [`skeleton_template`](https://docs.meshy.ai/en/api/v2/rigging#create-a-rigging-task) (rigging) | omitted (`mixamo`) | The skeleton's bone names and hierarchy. `ue5_mannequin`, `unity_humanoid`, `meshyrig` (Meshy's own) and five others match other tools; animation tasks made from the rig use the same skeleton |
 | [`resize`](https://gltf-transform.dev/modules/functions/functions/textureCompress) in `textureCompress` (`web/optimize.mjs`) | `[1024, 1024]` | `[2048, 2048]` keeps the full texture; `[512, 512]` suits a character that stays small on screen |
 | [`level`](https://gltf-transform.dev/modules/functions/functions/meshopt) in `meshopt` (`web/optimize.mjs`) | `"medium"` | `"high"` also stores normals and rotations in fewer bits for a smaller file |
 | [`RUN_SPEED`](web/main.js) (`web/main.js`) | `2.2` | Meters per second. To run faster without sliding feet, raise it and the run clip's speed together with `run.setEffectiveTimeScale()` |
 
-`ai_model` is omitted, so the model stage uses the API's current default. The rigging and animation endpoints have no model selection.
+`ai_model` is omitted, so the model stage uses the API's current default, and `texture_model` picks Meshy 7 for its texture. The rigging and animation endpoints have no model selection.

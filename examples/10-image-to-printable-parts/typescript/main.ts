@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Meshy, MeshyAPIError, type Printability, type Task } from "../../../shared/typescript/meshy.js";
+import { Meshy, MeshyAPIError, type Printability, type FinishedTask } from "../../../shared/typescript/meshy.js";
 
 const DIRECTORY = import.meta.dirname;
 const SAMPLE = join(DIRECTORY, "../input/concept-art.png");
@@ -98,15 +98,15 @@ export async function run(image?: string, resume = false, output = OUTPUT, clien
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  let model: Task | undefined;
+  let model: FinishedTask | undefined;
   let splitId = state.split_task_id;
   if (splitId === null) {
-    model = await client.wait("image-to-3d", modelId, "model");
-    await client.download(model.thumbnail_url, join(output, "model-thumbnail.png"));
+    model = await client.wait(modelId, "model");
+    await client.download(model.output.thumbnail_url, join(output, "model-thumbnail.png"));
     // The printability check is free, so a resumed run repeats it instead of checkpointing it.
     const checkId = await client.create("print/analyze", { input_task_id: modelId });
-    const check = await client.wait("print/analyze", checkId, "check");
-    const printability = check.printability as Printability;
+    const check = await client.wait(checkId, "check");
+    const printability = check.output.printability as Printability;
     await writeFile(join(output, "printability.json"), `${JSON.stringify(printability, null, 2)}\n`);
     const metrics = printability.metrics;
     console.log(
@@ -122,14 +122,14 @@ export async function run(image?: string, resume = false, output = OUTPUT, clien
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  const task = await client.wait("print/split", splitId, "split");
-  await client.download(task.model_urls["3mf"]!, join(output, "printable-parts.3mf"));
-  await client.download(task.model_urls.glb, join(output, "printable-parts.glb"));
-  await client.download(task.thumbnail_url, join(output, "printable-parts-thumbnail.png"));
+  const task = await client.wait(splitId, "split");
+  await client.download(task.output.model_urls["3mf"]!, join(output, "printable-parts.3mf"));
+  await client.download(task.output.model_urls.glb, join(output, "printable-parts.glb"));
+  await client.download(task.output.thumbnail_url, join(output, "printable-parts-thumbnail.png"));
   const credits = model !== undefined
     ? `${model.consumed_credits + task.consumed_credits} credits total`
     : `${task.consumed_credits} split credits; model stage excluded`;
-  console.log(`Done: ${join(output, "printable-parts.3mf")}  (${task.part_count} parts, ${credits})`);
+  console.log(`Done: ${join(output, "printable-parts.3mf")}  (${task.output.part_count} parts, ${credits})`);
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

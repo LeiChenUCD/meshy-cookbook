@@ -2,18 +2,18 @@
   "schema_version": 1,
   "slug": "text-to-3d-prop",
   "historical_run": {
-    "documented_on": "2026-09-27",
+    "documented_on": "2026-12-02",
     "source": "README.md",
     "credits": 30,
-    "model": "Not reported: the text-to-3d task response echoes mode and model_type (standard) but no ai_model field. ai_model was omitted on both stages; the preview followed the API default and the refine inherited the preview's model.",
-    "note": "Two live runs, one per language, on September 27, 2026, started together. Each consumed 20 credits (preview, should_remesh false, GLB only) + 10 credits (refine with enable_pbr), read from consumed_credits. Preview stage 50.2-60.9 s from creation to finish; refine 40.0-42.2 s; 98-105 s wall from start to files on disk. A second refine of the Python preview with a texture_prompt (navy body, cream nose cone and fins), made the same day, cost 10 credits, ran 57.7 s and returned a 403,910-triangle, 216,103-vertex, 17,816,512-byte GLB with new textures."
+    "model": "Not reported: the task object's input echoes only the parameters the recipe sent, and the mesh stage omits ai_model, so it followed the API default (Meshy 7.1 on that date). The texture stage sent texture_model meshy-7.",
+    "note": "Two live runs, one per language, on December 2, 2026, started together. Each consumed 20 credits (Text to 3D, should_texture false, should_remesh false, GLB only) + 10 credits (Retexture with texture_model meshy-7, the description as texture_prompt and enable_pbr), read from consumed_credits. Mesh stage 32.7-41.5 s from creation to finish; texture stage 35.9-39.7 s; 74-87 s wall from start to files on disk. The pictured previews come from an earlier run of the same description on September 27, 2026, which made the two stages as Text to 3D tasks and cost the same 30 credits."
   },
   "artifact_inspection": {
-    "inspected_on": "2026-09-27",
-    "method": "Local file byte count and SHA-256; GLB JSON accessors and mesh/material/image/skin/animation arrays; primitive attributes and POSITION extents.",
-    "note": "Python run artifacts (pictured). The TypeScript run produced 277,978 triangles, 149,722 vertices and a 16,852,672-byte GLB. Both GLBs carry POSITION, NORMAL and TEXCOORD_0, one material and three embedded images (base color, metallic-roughness, normal), and stand 1.90 m tall. The refine task also lists 2048 x 2048 PNG base color, metallic, roughness and normal maps under texture_urls, which the recipe does not download. Model files are not published by this repository.",
+    "inspected_on": "2026-12-02",
+    "method": "Local file byte count and SHA-256; GLB JSON accessors and mesh/material/image/skin/animation arrays; embedded image headers; POSITION extents.",
+    "note": "Python run artifact. The TypeScript run produced 214,616 triangles, 124,837 vertices and a 14,615,396-byte GLB. Both GLBs carry one material and three embedded 2048 x 2048 images (a JPEG base color, a PNG metallic-roughness map and a PNG normal map), and stand 1.90 m tall. The Retexture task also lists base color, metallic, roughness and normal maps under output.texture_urls, which the recipe does not download. Model files are not published by this repository.",
     "artifacts": [
-      {"filename": "textured-prop.glb", "format": "glb", "bytes": 19395692, "sha256": "25e6f62fd0daecf8e149b6f8128cb6779115993f1c12d59f3874457eeb21b383", "triangles": 403910, "vertices": 216091, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 0, "animations": 0}
+      {"filename": "textured-prop.glb", "format": "glb", "bytes": 16502424, "sha256": "e7f272d9490c7323bd3d1b7c9d34d918858a33417a8aa146846ab33c79ce7e84", "triangles": 264308, "vertices": 154367, "meshes": 1, "materials": 1, "embedded_images": 3, "skins": 0, "animations": 0}
     ]
   }
 }

@@ -10,11 +10,10 @@ import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const BASE_URL = "https://api.meshy.ai/openapi";
-const VERSIONS: Record<string, string> = { "text-to-3d": "v2" }; // every other endpoint is served under v1
+const BASE_URL = "https://api.meshy.ai/openapi/v2";
 const POLL_MS = 5_000;
 
-/** Milliseconds from Meshy's Retry-After header, or `fallbackMs` when it is missing (docs.meshy.ai/en/api/rate-limits). */
+/** Milliseconds from Meshy's Retry-After header, or `fallbackMs` when it is missing (docs.meshy.ai/en/api/v2/rate-limits). */
 export function retryAfterMs(res: Response, fallbackMs: number): number {
   const header = res.headers.get("retry-after");
   const seconds = header === null ? Number.NaN : Number(header);
@@ -28,47 +27,57 @@ const MIME: Record<string, string> = {
   ".webp": "image/webp",
 };
 
-/** `result` of a rigging task: the rigged files and the free walking and running clips. */
-export interface RiggingResult {
+/** `output` of a rigging task: the rigged files and the free walking and running clips. */
+export interface RiggingOutput {
   rigged_character_glb_url: string;
   rigged_character_fbx_url: string;
   basic_animations: { walking_glb_url: string; running_glb_url: string };
 }
 
-/** `result` of an animation task: one file with one clip per requested action. */
-export interface AnimationResult {
+/** `output` of an animation task: one file with one clip per requested action. */
+export interface AnimationOutput {
   animation_glb_url: string;
   animation_fbx_url: string;
 }
 
-/** `printability` of an analyze-printability task: what a slicer checks before printing. */
+/** `printability` in the `output` of an analyze-printability task: what a slicer checks before printing. */
 export interface Printability {
   status: string;
   issue_count: number;
   error_count: number;
   warning_count: number;
   metrics: { is_watertight: boolean; volume: number; non_manifold_edges: number; degenerate_faces: number; holes: number };
-  intended_print?: { printer_type: string; height_mm: number; longest_side_mm: number; wall_thickness_mm: number; dimensions_mm: number[] }; // when a printer or print size was sent
-  thin_walls?: { thin_area_ratio: number | null; has_thin_walls: boolean; status: "healthy" | "error" | "unknown" }; // when a printer or print size was sent; ratio is null if Meshy couldn't measure it
+  intended_print: { printer_type: string; height_mm: number | null; longest_side_mm: number; wall_thickness_mm: number; dimensions_mm: number[] | null }; // an FDM print 150 mm tall unless the request named one
+  thin_walls: { thin_area_ratio: number | null; has_thin_walls: boolean | null; status: "healthy" | "error" | "unknown" }; // null where Meshy couldn't measure the walls
 }
 
-/** The task fields the cookbook reads. Not a full API typing. */
-export interface Task {
-  id: string;
-  status: "PENDING" | "IN_PROGRESS" | "SUCCEEDED" | "FAILED" | "CANCELED";
-  progress: number;
+/**
+ * The `output` fields the cookbook reads. Not a full API typing: the 3D fields are typed as required, and a rigging
+ * or animation task's output is read as `rig.output as RiggingOutput` or `animation.output as AnimationOutput`.
+ */
+export interface TaskOutput extends Partial<RiggingOutput>, Partial<AnimationOutput> {
   model_urls: { glb: string; fbx?: string; usdz?: string; [format: string]: string | undefined }; // 3D tasks
   thumbnail_url: string; // 3D tasks
-  thumbnail_urls?: Record<"front" | "right" | "back" | "left", string>; // 3D tasks, when multi_view_thumbnails was requested
-  texture_urls?: { base_color: string; metallic: string; roughness: string; normal: string }[]; // textured 3D tasks; the PBR maps when enable_pbr was requested
+  thumbnail_urls?: Record<"front" | "right" | "back" | "left", string> | null; // 3D tasks; null unless multi_view_thumbnails was requested
+  texture_urls?: { base_color: string; metallic: string | null; roughness: string | null; normal: string | null }[]; // textured 3D tasks; the PBR maps when enable_pbr was requested
   image_urls: string[]; // text-to-image and image-to-image tasks
-  result?: RiggingResult | AnimationResult; // rigging and animation tasks
-  part_count?: number; // print-split tasks
-  printability?: Printability | null; // print-analyze tasks; null until SUCCEEDED
-  task_error?: { message: string };
-  consumed_credits: number;
-  ai_model?: string;
+  part_count?: number | null; // print-split tasks
+  printability?: Printability; // print-analyze tasks
 }
+
+/** A v2 task object, the same shape for every endpoint. `output` holds the results and is null until SUCCEEDED. */
+export interface Task {
+  id: string;
+  type: string;
+  status: "PENDING" | "IN_PROGRESS" | "SUCCEEDED" | "FAILED" | "CANCELED";
+  progress: number;
+  consumed_credits: number;
+  task_error: { type: string; code: string | null; message: string; doc_url: string | null } | null;
+  output: TaskOutput | null;
+}
+
+/** A task that SUCCEEDED, so its `output` is set. */
+export type FinishedTask = Task & { output: TaskOutput };
 
 /** Non-2xx response from the Meshy API. Carries `status` and `body`. */
 export class MeshyAPIError extends Error {
@@ -99,7 +108,7 @@ export class MeshyTimeoutError extends Error {
   }
 }
 
-/** Thin client over POST /<endpoint>, GET /<endpoint>/:id, and result downloads. */
+/** Thin client over POST /openapi/v2/<endpoint>, GET /openapi/v2/tasks/:id, and result downloads. */
 export class Meshy {
   private readonly headers: Record<string, string>;
   private pollMs = POLL_MS; // updated from Retry-After on each poll
@@ -117,12 +126,12 @@ export class Meshy {
     this.headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
   }
 
-  /** The endpoint's URL: text-to-3d is under /openapi/v2, everything else under /openapi/v1. */
+  /** The endpoint's URL under /openapi/v2, such as `image-to-3d` or `print/analyze`. */
   static url(endpoint: string): string {
-    return `${BASE_URL}/${VERSIONS[endpoint] ?? "v1"}/${endpoint}`;
+    return `${BASE_URL}/${endpoint}`;
   }
 
-  /** POST `payload` to /<endpoint>; print and return the task id. Retries 429 three times, waiting as long as Retry-After asks. */
+  /** POST `payload` to /openapi/v2/<endpoint>; print and return the new task's `id`. Retries 429 three times, waiting as long as Retry-After asks. */
   async create(endpoint: string, payload: Record<string, unknown>): Promise<string> {
     // A slow answer still creates a paid task, so wait long before giving up.
     const post = () =>
@@ -133,26 +142,27 @@ export class Meshy {
       res = await post();
     }
     if (!res.ok) throw new MeshyAPIError(res.status, await res.text());
-    const taskId = ((await res.json()) as { result: string }).result;
+    const taskId = ((await res.json()) as Task).id;
     console.log(`Created ${endpoint} task ${taskId}`);
     return taskId;
   }
 
-  /** GET /<endpoint>/<taskId> and return the task object. */
-  async get(endpoint: string, taskId: string): Promise<Task> {
-    const res = await fetch(`${Meshy.url(endpoint)}/${taskId}`, { headers: this.headers, signal: AbortSignal.timeout(60_000) });
+  /** GET /openapi/v2/tasks/<taskId> and return the task object. Its results are under `output`. */
+  async get(taskId: string): Promise<Task> {
+    const res = await fetch(`${BASE_URL}/tasks/${taskId}`, { headers: this.headers, signal: AbortSignal.timeout(60_000) });
     this.pollMs = retryAfterMs(res, POLL_MS);
     if (!res.ok) throw new MeshyAPIError(res.status, await res.text());
     return (await res.json()) as Task;
   }
 
   /**
-   * Poll at Meshy's Retry-After interval (5 s without one), printing progress (prefixed by `label`), until SUCCEEDED.
+   * Poll the task at Meshy's Retry-After interval (5 s without one), printing progress (prefixed by `label`), until SUCCEEDED.
+   * Returns the task; its results, such as `output.model_urls.glb`, are under `output`.
    * The 60-minute default follows Meshy's advice to wait at least that long before giving up on a task.
    * A network error, 429, or 5xx while polling is retried three times, so a blip
    * mid-generation does not lose the task. Throws on FAILED/CANCELED/timeout.
    */
-  async wait(endpoint: string, taskId: string, label = "", timeoutMs = 3_600_000): Promise<Task> {
+  async wait(taskId: string, label = "", timeoutMs = 3_600_000): Promise<FinishedTask> {
     const deadline = Date.now() + timeoutMs;
     const prefix = label ? `${label} ` : "";
     let last = "";
@@ -160,7 +170,7 @@ export class Meshy {
     for (;;) {
       let task: Task;
       try {
-        task = await this.get(endpoint, taskId);
+        task = await this.get(taskId);
         failures = 0;
       } catch (error) {
         const transient = !(error instanceof MeshyAPIError) || error.status === 429 || error.status >= 500;
@@ -174,7 +184,7 @@ export class Meshy {
         console.log(state);
         last = state;
       }
-      if (task.status === "SUCCEEDED") return task;
+      if (task.status === "SUCCEEDED") return task as FinishedTask;
       if (task.status === "FAILED" || task.status === "CANCELED") throw new MeshyTaskError(task);
       if (Date.now() >= deadline) throw new MeshyTimeoutError(task, timeoutMs);
       await sleep(this.pollMs);

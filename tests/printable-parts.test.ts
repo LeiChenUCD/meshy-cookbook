@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, test } from "node:test";
-import { MeshyAPIError, type Printability, type Task } from "../shared/typescript/meshy.js";
+import { MeshyAPIError, type FinishedTask, type Printability } from "../shared/typescript/meshy.js";
 import { run } from "../examples/10-image-to-printable-parts/typescript/main.js";
 
 const blockNetwork: typeof fetch = async () => { throw new Error("Unexpected HTTP request in offline test"); };
@@ -17,16 +17,18 @@ const SPLIT_PAYLOAD = { input_task_id: "model-id", target_formats: ["glb", "3mf"
 const PRINTABILITY: Printability = {
   status: "warning", issue_count: 1, error_count: 0, warning_count: 1,
   metrics: { is_watertight: true, volume: 1.25, non_manifold_edges: 0, degenerate_faces: 12, holes: 0 },
+  intended_print: { printer_type: "fdm", height_mm: 150, longest_side_mm: 150, wall_thickness_mm: 1, dimensions_mm: [92.4, 61.2, 150] },
+  thin_walls: { thin_area_ratio: 0.01, has_thin_walls: true, status: "healthy" },
 };
 const IDS: Record<string, string> = { "image-to-3d": "model-id", "print/analyze": "check-id", "print/split": "split-id" };
 
-function task(endpoint: string, id: string): Task {
-  const base = { id, status: "SUCCEEDED" as const, progress: 100, image_urls: [], consumed_credits: 0,
-    model_urls: { glb: "https://example.invalid/model.glb?signature=private" }, thumbnail_url: "https://example.invalid/preview" };
-  if (endpoint === "image-to-3d") return { ...base, consumed_credits: 20 };
-  if (endpoint === "print/analyze") return { ...base, printability: PRINTABILITY };
-  return { ...base, consumed_credits: 10, part_count: 5, thumbnail_url: "https://example.invalid/plate",
-    model_urls: { glb: "https://example.invalid/parts.glb", "3mf": "https://example.invalid/parts.3mf?signature=private" } };
+function task(id: string): FinishedTask {
+  const base = { id, type: "image-to-3d", status: "SUCCEEDED" as const, progress: 100, consumed_credits: 0, task_error: null };
+  const output = { image_urls: [], model_urls: { glb: "https://example.invalid/model.glb?signature=private" }, thumbnail_url: "https://example.invalid/preview" };
+  if (id === "model-id") return { ...base, consumed_credits: 20, output };
+  if (id === "check-id") return { ...base, type: "print-analyze", output: { ...output, printability: PRINTABILITY } };
+  return { ...base, type: "print-split", consumed_credits: 10, output: { ...output, part_count: 5, thumbnail_url: "https://example.invalid/plate",
+    model_urls: { glb: "https://example.invalid/parts.glb", "3mf": "https://example.invalid/parts.3mf?signature=private" } } };
 }
 
 function fakeClient() {
@@ -39,7 +41,7 @@ function fakeClient() {
       created.push({ endpoint, payload });
       return IDS[endpoint];
     },
-    async wait(endpoint: string, id: string, _label?: string) { waited.push(id); return task(endpoint, id); },
+    async wait(id: string, _label?: string) { waited.push(id); return task(id); },
     async download(_url: string, dest: string) { downloaded.push(basename(dest)); return dest; },
   };
 }
@@ -108,7 +110,7 @@ test("an interruption during the check resumes without a second model task", asy
   const client = fakeClient();
   context.mock.method(console, "log", () => {});
   const wait = client.wait;
-  client.wait = async (endpoint, id, label) => { if (endpoint === "print/analyze") throw new Error("interrupted"); return wait(endpoint, id, label); };
+  client.wait = async (id, label) => { if (id === "check-id") throw new Error("interrupted"); return wait(id, label); };
   await assert.rejects(run(undefined, false, output, client), /interrupted/);
   client.wait = wait;
   await run(undefined, true, output, client);

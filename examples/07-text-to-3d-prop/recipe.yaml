@@ -2,8 +2,8 @@ schema_version: 1
 slug: text-to-3d-prop
 order: 7
 title: Generate a 3D model from a description in two stages
-description: Describe a retro toy rocket, let Meshy build the untextured preview mesh,
-  then refine it into a textured GLB with PBR maps.
+description: Describe a retro toy rocket, let Meshy build the untextured mesh with
+  Text to 3D, then texture it with Retexture into a GLB with PBR maps.
 authors:
 - serafin-meshy
 contributor: meshy
@@ -21,8 +21,9 @@ outputs:
 - glb
 endpoints:
 - text-to-3d
-model_policy: Both stages omit ai_model. The preview stage follows the API's current
-  default and the refine stage inherits the preview's model.
+- retexture
+model_policy: The Text to 3D mesh stage omits ai_model, so it follows the API's current
+  default. The Retexture stage sends texture_model meshy-7.
 languages:
   python:
     runtime: Python 3.10+
@@ -46,19 +47,20 @@ languages:
 estimates:
   credits: 30
   time_seconds:
-    min: 98
-    max: 105
-  basis: Two live runs on September 27, 2026, one per language, started together.
-    The preview stage took 50–61 seconds and the refine stage 40–42 seconds, for
-    98–105 seconds from start to files on disk. Observed range, not a service guarantee.
-last_verified: '2026-09-27'
-verification_note: Live Python and TypeScript runs on September 27, 2026. Each cost
-  20 credits for the preview mesh and 10 for the refine stage. Neither run needed
-  a resume. A second refine of the Python run's preview with a texture_prompt, made
-  the same day for the parameters table, cost 10 credits and returned the same mesh.
+    min: 74
+    max: 87
+  basis: Two live runs on December 2, 2026, one per language, started together.
+    The mesh stage took 33 to 42 seconds and the texture stage 36 to 40 seconds,
+    for 74 to 87 seconds from start to files on disk. Observed range, not a service
+    guarantee.
+last_verified: '2026-12-02'
+verification_note: Live Python and TypeScript runs on December 2, 2026. Each cost
+  20 credits for the Text to 3D mesh and 10 for the Retexture stage. Neither run
+  needed a resume. The pictured previews come from the September 27, 2026 run of
+  the same description, which made both stages as Text to 3D tasks.
 previews:
 - path: assets/preview.png
-  alt: The untextured preview mesh of the rocket
+  alt: The untextured mesh of the rocket
   role: concept
 - path: assets/result.png
   alt: The textured retro toy rocket

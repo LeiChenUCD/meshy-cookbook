@@ -120,10 +120,12 @@ meshy rigging create --input-task-id MODEL_ID --height-meters HEIGHT_M --operati
 meshy rigging wait RIG_ID --timeout 600 -o "JOB_DIR/rig/" --all-assets --workspace "WORKSPACE" --format json --no-update-check
 ```
 
-Leave `skeleton_template` at its default, `meshyrig`. Rigging also offers an Unreal mannequin
-skeleton (`ue5_mannequin`), but on UE 5.9 its FBX imported with bones below the pelvis 100 times
-too short: the character looked right at rest and collapsed to a point once animated, and it
-cannot share the template's `SK_Mannequin` skeleton ([validation](validation.md), 2026-11-11).
+Keep the `meshyrig` skeleton, the default for this command, which calls Rigging on API v1 (API
+v2's Rigging defaults to `skeleton_template: "mixamo"`, so name `meshyrig` on a v2 request).
+Rigging also offers an Unreal mannequin skeleton (`ue5_mannequin`), but on UE 5.9 its FBX imported
+with bones below the pelvis 100 times too short: the character looked right at rest and collapsed
+to a point once animated, and it cannot share the template's `SK_Mannequin` skeleton
+([validation](validation.md), 2026-11-11).
 
 Inspect the returned asset listing. Import `rigged_character.fbx` with `import_character`, then
 walking/running FBX clips with `import_animation` on its returned skeleton. FBX is the characterized

@@ -14,11 +14,11 @@ interface Character {
   error?: string
   expired?: boolean
   modelUrl?: string
-  // Untextured preview, kept so the textured mesh can dissolve in over it.
-  previewUrl?: string
+  // Untextured mesh, kept so the textured model can dissolve in over it.
+  meshUrl?: string
   textured: boolean
-  previewTaskId?: string
-  refineTaskId?: string
+  meshTaskId?: string
+  textureTaskId?: string
   rigTaskId?: string
   idleTaskId?: string
   /** The Meshy task currently being polled, so a reload can pick it up. */
@@ -86,6 +86,44 @@ function persistStudio(state: Studio) {
   }
 }
 
+type Persisted = ReturnType<typeof persistStudio>
+
+/** Version 2 called the mesh and texture steps `preview` and `refine`. Their
+ * tasks still read the same way, so a saved character keeps working. */
+function migrateStudio(persisted: unknown, version: number): Persisted {
+  const state = persisted as Persisted
+  if (version >= 3) return state
+  const kinds: Record<string, TaskKind> = { preview: "mesh", refine: "texture" }
+  const url = (value?: string) =>
+    value
+      ?.replace("/api/meshy/asset/preview/", "/api/meshy/asset/mesh/")
+      .replace("/api/meshy/asset/refine/", "/api/meshy/asset/texture/")
+  const characters = (state.characters ?? []).map((item) => {
+    const {
+      previewUrl,
+      previewTaskId,
+      refineTaskId,
+      ...character
+    } = item as Character & {
+      previewUrl?: string
+      previewTaskId?: string
+      refineTaskId?: string
+    }
+    return {
+      ...character,
+      modelUrl: url(character.modelUrl),
+      meshUrl: url(previewUrl),
+      meshTaskId: previewTaskId,
+      textureTaskId: refineTaskId,
+      task: character.task && {
+        ...character.task,
+        kind: kinds[character.task.kind] ?? character.task.kind,
+      },
+    }
+  })
+  return { ...state, characters }
+}
+
 const useStudio = create<Studio>()(
   persist(
     (set) => ({
@@ -127,8 +165,9 @@ const useStudio = create<Studio>()(
     }),
     {
       name: "character-studio",
-      version: 2,
+      version: 3,
       partialize: persistStudio,
+      migrate: migrateStudio,
     },
   ),
 )
@@ -143,7 +182,14 @@ function defaultClip(character: Character) {
   return (idle ?? character.clips[0])?.id ?? null
 }
 
-export { DEFAULT_TINT, activeCharacter, defaultClip, persistStudio, useStudio }
+export {
+  DEFAULT_TINT,
+  activeCharacter,
+  defaultClip,
+  migrateStudio,
+  persistStudio,
+  useStudio,
+}
 export type {
   Backdrop,
   Camera,

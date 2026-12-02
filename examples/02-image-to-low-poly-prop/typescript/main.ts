@@ -17,13 +17,12 @@ const imageUrl = await Meshy.dataUri(INPUT); // validate the input before openin
 const client = new Meshy(); // reads MESHY_API_KEY from .env
 const taskId = await client.create("image-to-3d", {
   image_url: imageUrl,
-  model_type: "smart-topology",
   ai_model: "meshy-t2",
   target_polycount: POLYCOUNT,
   should_texture: false,
   target_formats: ["glb"],
 });
-const task = await client.wait("image-to-3d", taskId);
-await client.download(task.model_urls.glb, join(OUTPUT, "low-poly-prop.glb"));
-await client.download(task.thumbnail_url, join(OUTPUT, "low-poly-prop-thumbnail.png"));
+const task = await client.wait(taskId);
+await client.download(task.output.model_urls.glb, join(OUTPUT, "low-poly-prop.glb"));
+await client.download(task.output.thumbnail_url, join(OUTPUT, "low-poly-prop-thumbnail.png"));
 console.log(`Done: ${join(OUTPUT, "low-poly-prop.glb")}  (${task.consumed_credits} credits)`);

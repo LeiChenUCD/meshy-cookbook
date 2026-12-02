@@ -10,13 +10,13 @@ Rules:
 7. Put surface damage here: dents, scratches, rust. Damage words that imply a color (burn marks, soot, scorching) shifted generic colors in testing but not a specific hue, so name the hue specifically on any part that carries them. Add one sentence for the overall wear level. Do not add damage, stains or wear that the idea does not mention.
 8. End with the finish of each material: matte, satin, glossy, polished.
 9. Leave out shape changes, lighting, shadows and background.
-10. Set "enable_pbr": true when the model has metal parts or mixes metal and non-metal.
+10. Keep "texture_model": "meshy-7" in "parameters": it is the texture model that takes a text prompt and makes PBR maps. Set "enable_pbr": true when the model has metal parts or mixes metal and non-metal.
 11. If the idea leaves out something the prompt needs, choose a value and list it in "assumptions".
 
 Output:
 - Reply with one line of minified JSON and nothing else: no code fences, no text before or after.
 - The whole reply must be under 800 characters. Keep "prompt" under 450 characters and "assumptions" to at most 3 items of under 30 characters each. If the reply would run over, shorten the prompt.
-- Shape: {"prompt":"","parameters":{"enable_pbr":true},"assumptions":[]}
+- Shape: {"prompt":"","parameters":{"texture_model":"meshy-7","enable_pbr":true},"assumptions":[]}
 
 My model: {{MODEL}}
 The look I want: {{IDEA}}

@@ -22,23 +22,29 @@ PROMPT_TAIL = (
     "palette and brushwork as the reference image, painted highlights and soft shadows, soft even studio lighting, "
     "plain white background, single object, no props, no text"
 )
-CONCEPT_PAYLOAD = {"ai_model": "gpt-image-2-5-sunburst", "prompt": style_matched.SAMPLE_DESCRIPTION + PROMPT_TAIL, "aspect_ratio": "1:1"}
+CONCEPT_PAYLOAD = {
+    "ai_model": "gpt-image-2-5-sunburst", "prompt": style_matched.SAMPLE_DESCRIPTION + PROMPT_TAIL,
+    "aspect_ratio": "1:1", "background": "opaque",
+}
 MESH_PAYLOAD = {
-    "input_task_id": "concept-id", "model_type": "smart-topology", "ai_model": "meshy-t2.5",
+    "input_task_id": "concept-id", "ai_model": "meshy-t2.5",
     "target_polycount": 5000, "should_texture": False, "target_formats": ["glb"],
 }
-TEXTURE_PAYLOAD = {"input_task_id": "mesh-id", "ai_model": "meshy-n1", "enable_pbr": False, "target_formats": ["glb"]}
+TEXTURE_PAYLOAD = {"input_task_id": "mesh-id", "texture_model": "meshy-n1", "enable_pbr": False, "target_formats": ["glb"]}
+TYPES = {"concept-id": "image-to-image", "mesh-id": "image-to-3d", "texture-id": "retexture"}
 CREDITS = {"image-to-image": 12, "image-to-3d": 5, "retexture": 10}
 CONCEPT_BYTES = b"\x89PNG saved concept"
 
 
-def task(endpoint, task_id):
-    base = {"id": task_id, "status": "SUCCEEDED", "progress": 100, "consumed_credits": CREDITS[endpoint]}
-    if endpoint == "image-to-image":
-        base["image_urls"] = ["https://example.invalid/concept.png?signature=private"]
+def task(task_id, label=""):
+    kind = TYPES[task_id]
+    if kind == "image-to-image":
+        output = {"image_urls": ["https://example.invalid/concept.png?signature=private"]}
     else:
-        base.update(model_urls={"glb": "https://example.invalid/model?signature=private"}, thumbnail_url="https://example.invalid/preview")
-    return base
+        output = {"model_urls": {"glb": "https://example.invalid/model?signature=private"}, "thumbnail_url": "https://example.invalid/preview",
+                  "texture_urls": []}
+    return {"id": task_id, "type": kind, "status": "SUCCEEDED", "progress": 100, "consumed_credits": CREDITS[kind],
+            "task_error": None, "output": output}
 
 
 def without(payload, key):
@@ -59,7 +65,7 @@ class StyleMatchedPropTests(unittest.TestCase):
         self.output = Path(self.directory.name)
         self.client = MagicMock()
         self.client.create.side_effect = ["concept-id", "mesh-id", "texture-id"]
-        self.client.wait.side_effect = lambda endpoint, task_id, label="": task(endpoint, task_id)
+        self.client.wait.side_effect = task
         self.client.download.side_effect = lambda url, dest: dest.write_bytes(CONCEPT_BYTES) and dest
 
     def state(self, concept="concept-id", mesh="mesh-id", texture="texture-id", **changes):
@@ -77,11 +83,11 @@ class StyleMatchedPropTests(unittest.TestCase):
         (concept_call, mesh_call, texture_call) = self.client.create.call_args_list
         self.assertEqual(concept_call.args[0], "image-to-image")
         self.assertEqual(without(concept_call.args[1], "reference_image_urls"), CONCEPT_PAYLOAD)
-        self.assertEqual(list(concept_call.args[1]), ["ai_model", "prompt", "reference_image_urls", "aspect_ratio"])
+        self.assertEqual(list(concept_call.args[1]), ["ai_model", "prompt", "reference_image_urls", "aspect_ratio", "background"])
         self.assertEqual(mesh_call.args, ("image-to-3d", MESH_PAYLOAD))
         self.assertEqual(texture_call.args[0], "retexture")
-        self.assertEqual(without(texture_call.args[1], "image_style_url"), TEXTURE_PAYLOAD)
-        self.assertEqual(list(texture_call.args[1]), ["input_task_id", "ai_model", "image_style_url", "enable_pbr", "target_formats"])
+        self.assertEqual(without(texture_call.args[1], "texture_image_url"), TEXTURE_PAYLOAD)
+        self.assertEqual(list(texture_call.args[1]), ["input_task_id", "texture_model", "texture_image_url", "enable_pbr", "target_formats"])
         downloads = [call.args[1].name for call in self.client.download.call_args_list]
         self.assertEqual(downloads, ["prop-concept.png", "prop.glb", "prop-thumbnail.png"])
         self.assertIn("27 credits total", print_output.call_args.args[0])
@@ -92,7 +98,7 @@ class StyleMatchedPropTests(unittest.TestCase):
     def test_texture_stage_sends_the_saved_concept_file(self):
         with patch("builtins.print"):
             style_matched.run(output=self.output, client=self.client)
-        sent = self.client.create.call_args_list[2].args[1]["image_style_url"]
+        sent = self.client.create.call_args_list[2].args[1]["texture_image_url"]
         self.assertEqual(sent, "data:image/png;base64," + base64.b64encode(CONCEPT_BYTES).decode())
 
     def test_custom_description_and_reference_reach_the_concept_payload_and_the_checkpoint(self):
@@ -110,7 +116,7 @@ class StyleMatchedPropTests(unittest.TestCase):
         with patch("builtins.print") as print_output:
             style_matched.run(resume=True, output=self.output, client=self.client)
         self.client.create.assert_not_called()
-        self.client.wait.assert_called_once_with("retexture", "texture-id", label="texture")
+        self.client.wait.assert_called_once_with("texture-id", label="texture")
         self.assertIn("10 texture credits; concept and mesh stages excluded", print_output.call_args.args[0])
 
     def test_resume_concept_creates_mesh_and_texture(self):
@@ -120,7 +126,7 @@ class StyleMatchedPropTests(unittest.TestCase):
             style_matched.run(resume=True, output=self.output, client=self.client)
         calls = self.client.create.call_args_list
         self.assertEqual(calls[0].args, ("image-to-3d", MESH_PAYLOAD))
-        self.assertEqual(without(calls[1].args[1], "image_style_url"), TEXTURE_PAYLOAD)
+        self.assertEqual(without(calls[1].args[1], "texture_image_url"), TEXTURE_PAYLOAD)
         self.assertIn("27 credits total", print_output.call_args.args[0])  # the concept task is retrieved again for its image
 
     def test_resume_mesh_creates_only_the_texture_from_the_saved_concept(self):
@@ -130,7 +136,7 @@ class StyleMatchedPropTests(unittest.TestCase):
         with patch("builtins.print") as print_output:
             style_matched.run(resume=True, output=self.output, client=self.client)
         self.client.create.assert_called_once()
-        self.assertEqual(without(self.client.create.call_args.args[1], "image_style_url"), TEXTURE_PAYLOAD)
+        self.assertEqual(without(self.client.create.call_args.args[1], "texture_image_url"), TEXTURE_PAYLOAD)
         self.assertIn("15 credits for mesh and texture; concept stage excluded", print_output.call_args.args[0])
 
     def test_missing_concept_file_stops_before_the_texture_post_without_a_marker(self):

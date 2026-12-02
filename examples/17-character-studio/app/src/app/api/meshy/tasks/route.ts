@@ -5,10 +5,12 @@ import { failure } from "../respond"
 
 const id = z.string().min(1).max(400)
 const name = z.string().max(120)
+// Text to 3D and Retexture both take up to 800 characters.
+const prompt = z.string().min(3).max(600)
 
 const input = z.union([
-  z.object({ kind: z.literal("preview"), prompt: z.string().min(3).max(600) }),
-  z.object({ kind: z.literal("refine"), previewTaskId: id }),
+  z.object({ kind: z.literal("mesh"), prompt }),
+  z.object({ kind: z.literal("texture"), meshTaskId: id, prompt }),
   z.object({ kind: z.literal("rig"), inputTaskId: id }),
   z.object({
     kind: z.literal("animate"),

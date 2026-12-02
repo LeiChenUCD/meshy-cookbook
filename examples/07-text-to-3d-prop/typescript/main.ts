@@ -1,10 +1,10 @@
-// Turn a description into a textured GLB: a text-to-3d preview mesh, then a refine pass for textures.
+// Turn a description into a textured GLB: a text-to-3d mesh, then a retexture task that paints it.
 
 import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Meshy, MeshyAPIError, type Task } from "../../../shared/typescript/meshy.js";
+import { Meshy, MeshyAPIError, type FinishedTask } from "../../../shared/typescript/meshy.js";
 
 const DIRECTORY = import.meta.dirname;
 const SAMPLE_PROMPT =
@@ -13,11 +13,11 @@ const SAMPLE_PROMPT =
 const OUTPUT = join(DIRECTORY, "output");
 
 interface RunState {
-  version: 1;
+  version: 2;
   prompt: string;
-  preview_task_id: string | null;
-  refine_task_id: string | null;
-  creating: "preview" | "refine" | null;
+  mesh_task_id: string | null;
+  texture_task_id: string | null;
+  creating: "mesh" | "texture" | null;
 }
 
 /** Atomically checkpoint only the description and task IDs, never signed URLs or keys. */
@@ -55,16 +55,16 @@ async function createStage(path: string, state: RunState, stage: NonNullable<Run
 
 async function loadState(path: string, prompt?: string): Promise<RunState> {
   const state = JSON.parse(await readFile(path, "utf8"));
-  const keys = ["version", "prompt", "preview_task_id", "refine_task_id", "creating"].sort();
-  if (!state || typeof state !== "object" || Array.isArray(state) || JSON.stringify(Object.keys(state).sort()) !== JSON.stringify(keys) || state.version !== 1) {
-    throw new Error("Invalid run.json schema; expected a version 1 checkpoint");
+  const keys = ["version", "prompt", "mesh_task_id", "texture_task_id", "creating"].sort();
+  if (!state || typeof state !== "object" || Array.isArray(state) || JSON.stringify(Object.keys(state).sort()) !== JSON.stringify(keys) || state.version !== 2) {
+    throw new Error("Invalid run.json schema; expected a version 2 checkpoint");
   }
   if (typeof state.prompt !== "string" || !state.prompt.trim()) throw new Error("Invalid prompt in run.json");
-  for (const key of ["preview_task_id", "refine_task_id"]) {
+  for (const key of ["mesh_task_id", "texture_task_id"]) {
     if (state[key] !== null && (typeof state[key] !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(state[key]))) throw new Error(`Invalid ${key} in run.json`);
   }
-  if (state.refine_task_id && !state.preview_task_id) throw new Error("run.json has a refine task without a preview task");
-  if (![null, "preview", "refine"].includes(state.creating)) throw new Error("Invalid creating marker in run.json");
+  if (state.texture_task_id && !state.mesh_task_id) throw new Error("run.json has a texture task without a mesh task");
+  if (![null, "mesh", "texture"].includes(state.creating)) throw new Error("Invalid creating marker in run.json");
   if (prompt !== undefined && prompt !== state.prompt) throw new Error("Prompt differs from run.json; resume with its original prompt");
   if (state.creating !== null) {
     throw new Error(`Creation outcome for ${state.creating} is unknown. Check Meshy task history, recover its task ID in run.json, and set creating to null before resuming. No new task was created by this resume attempt.`);
@@ -86,43 +86,44 @@ export async function run(prompt?: string, resume = false, output = OUTPUT, clie
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
-    state = { version: 1, prompt: prompt ?? SAMPLE_PROMPT, preview_task_id: null, refine_task_id: null, creating: null };
+    state = { version: 2, prompt: prompt ?? SAMPLE_PROMPT, mesh_task_id: null, texture_task_id: null, creating: null };
   }
   client ??= new Meshy(); // reads MESHY_API_KEY from .env
 
-  let previewId = state.preview_task_id;
-  if (previewId === null) {
-    previewId = await createStage(checkpoint, state, "preview", () => client.create("text-to-3d", {
-      mode: "preview",
+  let meshId = state.mesh_task_id;
+  if (meshId === null) {
+    meshId = await createStage(checkpoint, state, "mesh", () => client.create("text-to-3d", {
       prompt: state.prompt,
+      should_texture: false,
       should_remesh: false,
       target_formats: ["glb"],
     }));
-    state.preview_task_id = previewId;
+    state.mesh_task_id = meshId;
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  let preview: Task | undefined;
-  let refineId = state.refine_task_id;
-  if (refineId === null) {
-    preview = await client.wait("text-to-3d", previewId, "preview");
-    await client.download(preview.thumbnail_url, join(output, "preview-thumbnail.png"));
-    refineId = await createStage(checkpoint, state, "refine", () => client.create("text-to-3d", {
-      mode: "refine",
-      preview_task_id: previewId,
+  let mesh: FinishedTask | undefined;
+  let textureId = state.texture_task_id;
+  if (textureId === null) {
+    mesh = await client.wait(meshId, "mesh");
+    await client.download(mesh.output.thumbnail_url, join(output, "mesh-thumbnail.png"));
+    textureId = await createStage(checkpoint, state, "texture", () => client.create("retexture", {
+      input_task_id: meshId,
+      texture_model: "meshy-7",
+      texture_prompt: state.prompt,
       enable_pbr: true,
       target_formats: ["glb"],
     }));
-    state.refine_task_id = refineId;
+    state.texture_task_id = textureId;
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  const task = await client.wait("text-to-3d", refineId, "refine");
-  await client.download(task.model_urls.glb, join(output, "textured-prop.glb"));
-  await client.download(task.thumbnail_url, join(output, "textured-prop-thumbnail.png"));
-  const credits = preview !== undefined
-    ? `${preview.consumed_credits + task.consumed_credits} credits total`
-    : `${task.consumed_credits} refine credits; preview stage excluded`;
+  const task = await client.wait(textureId, "texture");
+  await client.download(task.output.model_urls.glb, join(output, "textured-prop.glb"));
+  await client.download(task.output.thumbnail_url, join(output, "textured-prop-thumbnail.png"));
+  const credits = mesh !== undefined
+    ? `${mesh.consumed_credits + task.consumed_credits} credits total`
+    : `${task.consumed_credits} texture credits; mesh stage excluded`;
   console.log(`Done: ${join(output, "textured-prop.glb")}  (${credits})`);
 }
 

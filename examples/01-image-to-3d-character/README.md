@@ -134,12 +134,12 @@ Save a copy of your first result before generating another version. Changing the
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`\
+**Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
 **Last verified run measurements:** September 21, 2026 · [Sample result](sample-result.json)
 
-This recipe sends one image to `image-to-3d` with texturing and PBR maps enabled, then downloads the GLB and preview.
+This recipe sends one image to `image-to-3d` with Meshy 7 texturing and PBR maps enabled, then downloads the GLB and preview. The shared client sends every request to `/openapi/v2` and reads every task from `GET /openapi/v2/tasks/:id`, with the results under `output`.
 
 ## Run it
 
@@ -176,7 +176,7 @@ Each run overwrites the files in `output/`. Stopping a run does not cancel the t
 
 ## How it works
 
-1. **Encode the art and create the task.** `Meshy.data_uri` reads `input/concept-art.png` into a base64 data URI, and `client.create` POSTs the payload to `/openapi/v1/image-to-3d`.
+1. **Encode the art and create the task.** `Meshy.data_uri` reads `input/concept-art.png` into a base64 data URI, and `client.create` POSTs the payload to `/openapi/v2/image-to-3d`.
 
 ```python
 task_id = client.create(
@@ -184,6 +184,7 @@ task_id = client.create(
     {
         "image_url": Meshy.data_uri(INPUT),
         "should_texture": True,
+        "texture_model": "meshy-7",
         "enable_pbr": True,
         "target_formats": ["glb"],
     },
@@ -192,19 +193,19 @@ task_id = client.create(
 
    A data URI means you never have to host the image anywhere. The sample is the armored character from the Meshy quick start guide; pass your own PNG or JPG as the first argument to use it instead.
 
-2. **Poll until the task finishes.** `client.wait` GETs `/openapi/v1/image-to-3d/:id` until the task succeeds or reports an error.
+2. **Poll until the task finishes.** `client.wait` GETs `/openapi/v2/tasks/:id` until the task succeeds or reports an error.
 
 ```python
-task = client.wait("image-to-3d", task_id)
+task = client.wait(task_id)
 ```
 
    On `FAILED` or `CANCELED`, the client raises an error with `task_error.message`.
 
-3. **Download the GLB and the thumbnail.** `client.download` streams the signed `model_urls.glb` URL to `output/character.glb` and `thumbnail_url` to `output/character-thumbnail.png`.
+3. **Download the GLB and the thumbnail.** `client.download` streams the signed `output.model_urls.glb` URL to `output/character.glb` and `output.thumbnail_url` to `output/character-thumbnail.png`.
 
 ```python
-client.download(task["model_urls"]["glb"], OUTPUT / "character.glb")
-client.download(task["thumbnail_url"], OUTPUT / "character-thumbnail.png")
+client.download(task["output"]["model_urls"]["glb"], OUTPUT / "character.glb")
+client.download(task["output"]["thumbnail_url"], OUTPUT / "character-thumbnail.png")
 ```
 
    The output is a dense mesh; reduce its geometry before using it in a real-time scene.
@@ -213,11 +214,12 @@ client.download(task["thumbnail_url"], OUTPUT / "character-thumbnail.png")
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`image_url`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | data URI of `input/concept-art.png` | Works from a local file with no hosting step. A public URL works too |
-| [`should_texture`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `true` | You want a textured model, not a gray mesh. Set `false` for geometry only |
-| [`enable_pbr`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `true` | Adds metallic, roughness and normal maps that Blender wires into the Principled BSDF on import. Needs `should_texture: true` |
-| [`target_formats`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `["glb"]` | Blender imports GLB natively. Add `"fbx"` or `"obj"` for other tools |
+| [`image_url`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | data URI of `input/concept-art.png` | Works from a local file with no hosting step. A public URL works too |
+| [`should_texture`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `true` | You want a textured model, not a gray mesh. Set `false` for geometry only |
+| [`texture_model`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `"meshy-7"` | Required for a textured model. Meshy 7 paints PBR maps and textures up to 8K. `"meshy-n1"` paints clean, stylized color from the image alone, and `"meshy-6-lite"` costs the least; [compare them](https://docs.meshy.ai/en/api/v2/models#texture-models). The price is the same for each |
+| [`enable_pbr`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `true` | Adds metallic, roughness and normal maps that Blender wires into the Principled BSDF on import. Needs `should_texture: true` |
+| [`target_formats`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `["glb"]` | Blender imports GLB natively. Add `"fbx"` or `"obj"` for other tools |
 
-`ai_model` is omitted, so the standard 3D task uses the API’s current default. See the sample record above for the model used in the recorded runs.
+`ai_model` is omitted, so the 3D task uses the API’s current default, Meshy 7.1. See the sample record above for the model used in the recorded runs.
 
 For a lightweight alternative, try the [Smart Topology recipe](../02-image-to-low-poly-prop/).

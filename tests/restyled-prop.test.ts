@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, test } from "node:test";
-import { MeshyAPIError, type Task } from "../shared/typescript/meshy.js";
+import { MeshyAPIError, type FinishedTask } from "../shared/typescript/meshy.js";
 import { run } from "../examples/06-text-to-restyled-prop/typescript/main.js";
 
 const blockNetwork: typeof fetch = async () => { throw new Error("Unexpected HTTP request in offline test"); };
@@ -14,16 +14,17 @@ afterEach(() => { globalThis.fetch = blockNetwork; });
 const SAMPLE_PROMPT =
   "An oak tree in autumn: rough dark brown bark with deep vertical grooves on the trunk, " +
   "dense orange and gold leaves on the canopy. Stylized hand-painted game prop.";
-const MODEL_PAYLOAD = { model_type: "smart-topology", ai_model: "meshy-t2", target_polycount: 1000, should_texture: false, target_formats: ["glb"] };
-const RETEXTURE_PAYLOAD = { input_task_id: "model-id", ai_model: "meshy-7", text_style_prompt: SAMPLE_PROMPT, enable_original_uv: false, enable_pbr: true, target_formats: ["glb"] };
+const MODEL_PAYLOAD = { ai_model: "meshy-t2", target_polycount: 1000, should_texture: false, target_formats: ["glb"] };
+const RETEXTURE_PAYLOAD = { input_task_id: "model-id", texture_model: "meshy-7", texture_prompt: SAMPLE_PROMPT, uv_mode: "regenerate", enable_pbr: true, target_formats: ["glb"] };
 const TEXTURE_FILES = ["base-color.png", "metallic.png", "roughness.png", "normal.png"];
 
-function task(endpoint: string, id: string): Task {
-  return { id, status: "SUCCEEDED", progress: 100, image_urls: [],
-    model_urls: { glb: "https://example.invalid/model.glb?signature=private" }, thumbnail_url: "https://example.invalid/preview",
-    consumed_credits: endpoint === "retexture" ? 10 : 5,
-    texture_urls: endpoint === "retexture" ? [{ base_color: "https://example.invalid/base", metallic: "https://example.invalid/metallic",
-      roughness: "https://example.invalid/roughness", normal: "https://example.invalid/normal" }] : undefined };
+function task(id: string): FinishedTask {
+  const retexture = id === "retexture-id";
+  return { id, type: retexture ? "retexture" : "image-to-3d", status: "SUCCEEDED", progress: 100,
+    consumed_credits: retexture ? 10 : 5, task_error: null,
+    output: { image_urls: [], model_urls: { glb: "https://example.invalid/model.glb?signature=private" }, thumbnail_url: "https://example.invalid/preview",
+      texture_urls: retexture ? [{ base_color: "https://example.invalid/base", metallic: "https://example.invalid/metallic",
+        roughness: "https://example.invalid/roughness", normal: "https://example.invalid/normal" }] : [] } };
 }
 
 function fakeClient() {
@@ -36,7 +37,7 @@ function fakeClient() {
       created.push({ endpoint, payload });
       return endpoint === "retexture" ? "retexture-id" : "model-id";
     },
-    async wait(endpoint: string, id: string, _label?: string) { waited.push(id); return task(endpoint, id); },
+    async wait(id: string, _label?: string) { waited.push(id); return task(id); },
     async download(_url: string, dest: string) { downloaded.push(basename(dest)); return dest; },
   };
 }
@@ -74,7 +75,7 @@ test("a custom prompt and image reach the payloads and the checkpoint", async (c
   context.mock.method(console, "log", () => {});
   await run("Blue stone", image, false, output, client);
   assert.match(String(client.created[0].payload.image_url), /^data:image\/png;base64,/);
-  assert.equal(client.created[1].payload.text_style_prompt, "Blue stone");
+  assert.equal(client.created[1].payload.texture_prompt, "Blue stone");
   const state = JSON.parse(await readFile(join(output, "run.json"), "utf8"));
   assert.deepEqual([state.prompt, state.image], ["Blue stone", image]);
 }));

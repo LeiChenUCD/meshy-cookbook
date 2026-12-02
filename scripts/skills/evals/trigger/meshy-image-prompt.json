@@ -64,7 +64,7 @@
     "should_trigger": false
   },
   {
-    "query": "my python call to /openapi/v1/image-to-3d returns 400 'invalid image_url' when I pass a base64 data URI. how do I encode the png correctly for the API?",
+    "query": "my python call to /openapi/v2/image-to-3d returns 400 'invalid image_url' when I pass a base64 data URI. how do I encode the png correctly for the API?",
     "should_trigger": false
   },
   {

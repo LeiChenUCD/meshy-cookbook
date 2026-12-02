@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, afterEach, before, test } from "node:test";
 import Module from "manifold-3d";
-import { MeshyAPIError, type Task } from "../shared/typescript/meshy.js";
+import { MeshyAPIError, type FinishedTask, type Printability } from "../shared/typescript/meshy.js";
 import { closeGaps, readStl, run, threadCutter } from "../examples/12-image-to-threaded-knob/typescript/main.js";
 
 const blockNetwork: typeof fetch = async () => { throw new Error("Unexpected HTTP request in offline test"); };
@@ -51,10 +51,11 @@ before(async () => {
 });
 after(async () => rm(fixtures, { recursive: true, force: true }));
 
-function task(endpoint: string, id: string): Task {
-  const base = { id, status: "SUCCEEDED" as const, progress: 100, image_urls: [], thumbnail_url: "https://example.invalid/preview" };
-  if (endpoint === "print/analyze") return { ...base, consumed_credits: 0, model_urls: { glb: "" }, printability: REPORT as Task["printability"] };
-  return { ...base, consumed_credits: 20, model_urls: { glb: "", stl: "https://example.invalid/model.stl?signature=private" } };
+function task(id: string): FinishedTask {
+  const base = { id, type: "image-to-3d", status: "SUCCEEDED" as const, progress: 100, task_error: null };
+  const output = { image_urls: [], thumbnail_url: "https://example.invalid/preview" };
+  if (id.startsWith("check-")) return { ...base, type: "print-analyze", consumed_credits: 0, output: { ...output, model_urls: { glb: "" }, printability: REPORT as unknown as Printability } };
+  return { ...base, consumed_credits: 20, output: { ...output, model_urls: { glb: "", stl: "https://example.invalid/model.stl?signature=private" } } };
 }
 
 function fakeClient() {
@@ -67,7 +68,7 @@ function fakeClient() {
       created.push({ endpoint, payload });
       return endpoint === "print/analyze" ? `check-${++checks}` : "model-id";
     },
-    async wait(endpoint: string, id: string, _label?: string) { return task(endpoint, id); },
+    async wait(id: string, _label?: string) { return task(id); },
     async download(url: string, dest: string) {
       downloaded.push(basename(dest));
       if (url.includes("model.stl")) await copyFile(knobStl, dest);
@@ -224,9 +225,9 @@ test("invalid checkpoint, changed image, bad input and accidental new run fail b
 test("a check that can't measure thin walls still saves both reports", async (context) => directory(async (output) => {
   const client = fakeClient();
   const unmeasured = { ...REPORT, thin_walls: { thin_area_ratio: null } };
-  client.wait = async (endpoint: string, id: string) => {
-    const result = task(endpoint, id);
-    return endpoint === "print/analyze" ? { ...result, printability: unmeasured as unknown as Task["printability"] } : result;
+  client.wait = async (id: string) => {
+    const result = task(id);
+    return id.startsWith("check-") ? { ...result, output: { ...result.output, printability: unmeasured as unknown as Printability } } : result;
   };
   const logs = context.mock.method(console, "log", () => {});
   await run(undefined, undefined, false, output, client);

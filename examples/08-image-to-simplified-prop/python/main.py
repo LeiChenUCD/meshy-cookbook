@@ -100,6 +100,7 @@ def run(image: str | None = None, polycount: int | None = None, resume: bool = F
                 {
                     "image_url": image_url,
                     "should_texture": True,
+                    "texture_model": "meshy-7",
                     "enable_pbr": True,
                     "target_formats": ["glb"],
                 },
@@ -109,9 +110,9 @@ def run(image: str | None = None, polycount: int | None = None, resume: bool = F
     model = None
     remesh_id = state["remesh_task_id"]
     if remesh_id is None:
-        model = client.wait("image-to-3d", model_id, label="model")
-        client.download(model["model_urls"]["glb"], output / "dense-prop.glb")
-        client.download(model["thumbnail_url"], output / "dense-prop-thumbnail.png")
+        model = client.wait(model_id, label="model")
+        client.download(model["output"]["model_urls"]["glb"], output / "dense-prop.glb")
+        client.download(model["output"]["thumbnail_url"], output / "dense-prop-thumbnail.png")
         with creating(checkpoint, state, "remesh"):
             remesh_id = client.create(
                 "remesh",
@@ -124,10 +125,10 @@ def run(image: str | None = None, polycount: int | None = None, resume: bool = F
             )
         state.update(remesh_task_id=remesh_id, creating=None)
         save_state(checkpoint, state)
-    task = client.wait("remesh", remesh_id, label="remesh")
-    client.download(task["model_urls"]["glb"], output / "simplified-prop.glb")
-    client.download(task["model_urls"]["fbx"], output / "simplified-prop.fbx")
-    client.download(task["thumbnail_url"], output / "simplified-prop-thumbnail.png")
+    task = client.wait(remesh_id, label="remesh")
+    client.download(task["output"]["model_urls"]["glb"], output / "simplified-prop.glb")
+    client.download(task["output"]["model_urls"]["fbx"], output / "simplified-prop.fbx")
+    client.download(task["output"]["thumbnail_url"], output / "simplified-prop-thumbnail.png")
     credits = (
         f"{model['consumed_credits'] + task['consumed_credits']} credits total"
         if model is not None

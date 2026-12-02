@@ -224,9 +224,9 @@ def run(screw: str | None = None, image: str | None = None, resume: bool = False
             raise
         state.update(model_task_id=model_id, creating=None)
     save_state(checkpoint, state)
-    model = client.wait("image-to-3d", model_id, label="model")
-    client.download(model["model_urls"]["stl"], output / "model.stl")
-    client.download(model["thumbnail_url"], output / "model-thumbnail.png")
+    model = client.wait(model_id, label="model")
+    client.download(model["output"]["model_urls"]["stl"], output / "model.stl")
+    client.download(model["output"]["thumbnail_url"], output / "model-thumbnail.png")
 
     # Size the knob and cut the thread. This runs on your computer and costs nothing.
     vertices, triangles, replaced = close_gaps(*read_stl(output / "model.stl"))
@@ -256,7 +256,7 @@ def run(screw: str | None = None, image: str | None = None, resume: bool = False
                 "intended_print_height_mm": height,
             },
         )
-        report = client.wait("print/analyze", check_id, label="check")["printability"]
+        report = client.wait(check_id, label="check")["output"]["printability"]
         reports[name] = report
         ratio = report["thin_walls"]["thin_area_ratio"]  # null when Meshy couldn't measure the walls
         thin = "unmeasured" if ratio is None else f"{ratio:.1%}"

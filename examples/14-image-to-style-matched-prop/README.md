@@ -142,7 +142,7 @@ One limit to know: the recipe does not pause here for your approval. If you woul
 This stage takes about ten seconds. Meshy reads the prop concept, which never leaves Meshy between the stages, and builds the mesh with Smart Topology: it builds the mesh directly at a face count you choose, instead of building a dense mesh and simplifying it afterwards.
 
 - **5,000 faces.** Faces are the flat triangles a mesh is made of, and the face count is a target, so expect a count a little above or below it. That is enough for the chunky shapes of a stylized prop, and small enough that a browser game can load a whole set of props. A detailed model from Meshy's other image-to-3D recipes has about a million.
-- **No texture yet.** The recipe turns texturing off for this stage. Smart Topology could texture the mesh itself, but through the API that uses a different texture model, Meshy 7, for 10 more credits. Leaving it off hands the job to Meshy N1 in the next stage for the same 10 credits.
+- **No texture yet.** The recipe turns texturing off for this stage, so it costs 5 credits, and leaves the texture to Meshy N1 in the next stage for 10 more. Keeping the texture as its own stage means the same gray mesh can be textured again from another picture, as the comparison in Step 5 shows.
 
 | The gray mesh with every triangle edge drawn, rendered from the actual file |
 |---|
@@ -164,7 +164,7 @@ This stage takes from about 20 seconds to about two minutes, depending on how bu
 
 The soft highlights and shadows you see are part of the base color texture, carried over from the concept. In an unlit or toon-shaded game, the prop looks just like this. Under a game's lights, the lighting adds to the shading already in the texture, so the colors look paler, and nothing on the prop shines like metal.
 
-One limit to know: the textured model comes back 2 meters tall, about twice the size of the gray mesh, so set its scale in your game before placing it.
+One limit to know: the textured model keeps the gray mesh's size, about 1 meter tall, so set its scale in your game before placing it. The recorded runs under [What you get](#what-you-get) came back 2 meters tall.
 
 ## Step 8: Compare it with the concept
 
@@ -222,12 +222,12 @@ To use your own art, attach it to your agent or tell it where the file is, and c
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/image-to-image` → `GET /openapi/v1/image-to-image/:id`, then `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`, then `POST /openapi/v1/retexture` → `GET /openapi/v1/retexture/:id`\
+**Endpoints:** `POST /openapi/v2/image-to-image` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/retexture` → `GET /openapi/v2/tasks/:id`\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
 **Last verified run measurements:** November 3, 2026 · [Sample result](sample-result.json)
 
-Meshy N1 is `ai_model: "meshy-n1"` on the retexture endpoint: a 2K base color texture from reference images only, with no text prompt, no PBR maps and no 4K or 8K. It reads `image_style_url` as the front view of the model. This recipe gives it the same image the mesh was built from. Image to Image draws the prop in the reference's style, Smart Topology builds an untextured 5,000-face mesh from that task with `input_task_id`, and the retexture call sends the downloaded concept back as a data URI, because retexture takes no image task ID. The [restyle recipe](../06-text-to-restyled-prop/) textures a Smart Topology mesh with Meshy 7 from a text prompt instead.
+Meshy N1 is `texture_model: "meshy-n1"` on the retexture endpoint: a 2K base color texture from reference images only, with no text prompt, no PBR maps and no 4K or 8K. It reads `texture_image_url` as the front view of the model. This recipe gives it the same image the mesh was built from. Image to Image draws the prop in the reference's style, Smart Topology builds an untextured 5,000-face mesh from that task with `input_task_id`, and the retexture call sends the downloaded concept back as a data URI, because retexture takes no image task ID. The [restyle recipe](../06-text-to-restyled-prop/) textures a Smart Topology mesh with Meshy 7 from a text prompt instead.
 
 ## Run it
 
@@ -279,9 +279,9 @@ If execution stops while a create request is in flight, the checkpoint may conta
 
 ## How it works
 
-The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each stage and skip creation when resuming a saved task.
+The excerpts below show the API calls from the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint each stage and skip creation when resuming a saved task. The shared client sends every request to `/openapi/v2` and reads every task from `GET /openapi/v2/tasks/:id`, with the results under `output`.
 
-1. **Generate the prop concept from the reference.** `client.create` POSTs the description, with fixed framing and style phrases added, and the concept art as a data URI to `/openapi/v1/image-to-image`.
+1. **Generate the prop concept from the reference.** `client.create` POSTs the description, with fixed framing and style phrases added, and the concept art as a data URI to `/openapi/v2/image-to-image`, and asks to keep the white background the prompt describes.
 
 ```python
 concept_id = client.create(
@@ -296,17 +296,18 @@ concept_id = client.create(
         ),
         "reference_image_urls": [reference_url],
         "aspect_ratio": "1:1",
+        "background": "opaque",
     },
 )
 ```
 
    The prompt never names the reference's subject, so the cottage's style carries over without the cottage itself.
 
-2. **Save the concept, then build the untextured mesh from it.** `client.wait` GETs `/openapi/v1/image-to-image/:id` until the image is ready, `client.download` saves it, and `client.create` POSTs a Smart Topology task to `/openapi/v1/image-to-3d` with `input_task_id` pointing at the image task.
+2. **Save the concept, then build the untextured mesh from it.** `client.wait` GETs `/openapi/v2/tasks/:id` until the image is ready, `client.download` saves it, and `client.create` POSTs a Smart Topology task to `/openapi/v2/image-to-3d` with `input_task_id` pointing at the image task.
 
 ```python
-concept = client.wait("image-to-image", concept_id, label="concept")
-client.download(concept["image_urls"][0], output / "prop-concept.png")
+concept = client.wait(concept_id, label="concept")
+client.download(concept["output"]["image_urls"][0], output / "prop-concept.png")
 ```
 
 ```python
@@ -314,7 +315,6 @@ mesh_id = client.create(
     "image-to-3d",
     {
         "input_task_id": concept_id,
-        "model_type": "smart-topology",
         "ai_model": "meshy-t2.5",
         "target_polycount": 5000,
         "should_texture": False,
@@ -325,10 +325,10 @@ mesh_id = client.create(
 
    With `should_texture` off, the mesh stage costs 5 credits and returns `POSITION` data only: no UVs and no material.
 
-3. **Texture it with Meshy N1 from the saved concept.** Once the mesh is ready, `client.create` POSTs to `/openapi/v1/retexture` with `input_task_id` pointing at the mesh task and the downloaded concept as `image_style_url`.
+3. **Texture it with Meshy N1 from the saved concept.** Once the mesh is ready, `client.create` POSTs to `/openapi/v2/retexture` with `input_task_id` pointing at the mesh task and the downloaded concept as `texture_image_url`.
 
 ```python
-mesh = client.wait("image-to-3d", mesh_id, label="mesh")
+mesh = client.wait(mesh_id, label="mesh")
 concept_url = Meshy.data_uri(output / "prop-concept.png")
 ```
 
@@ -337,8 +337,8 @@ texture_id = client.create(
     "retexture",
     {
         "input_task_id": mesh_id,
-        "ai_model": "meshy-n1",
-        "image_style_url": concept_url,
+        "texture_model": "meshy-n1",
+        "texture_image_url": concept_url,
         "enable_pbr": False,
         "target_formats": ["glb"],
     },
@@ -347,12 +347,12 @@ texture_id = client.create(
 
    Retexture has no field for an image task's ID, and the concept's signed link expires, so the local file is what makes a resume work days later.
 
-4. **Download the model and its preview.** `client.wait` GETs `/openapi/v1/retexture/:id` until the texture is done, then `client.download` saves both files.
+4. **Download the model and its preview.** `client.wait` GETs `/openapi/v2/tasks/:id` until the texture is done, then `client.download` saves both files.
 
 ```python
-texture = client.wait("retexture", texture_id, label="texture")
-client.download(texture["model_urls"]["glb"], output / "prop.glb")
-client.download(texture["thumbnail_url"], output / "prop-thumbnail.png")
+texture = client.wait(texture_id, label="texture")
+client.download(texture["output"]["model_urls"]["glb"], output / "prop.glb")
+client.download(texture["output"]["thumbnail_url"], output / "prop-thumbnail.png")
 ```
 
 ## What you get
@@ -365,31 +365,31 @@ These are measurements of the two recorded sample runs, one per language. The Py
 | `prop-concept.png` | 1,024 × 1,024 PNG, about 0.75 MB |
 | `prop-thumbnail.png` | 512 × 512 preview of the textured prop on a transparent background |
 
-The concept stage took 30 seconds, the mesh stage 8–11 seconds and the Meshy N1 texture stage 99–111 seconds, 144–160 seconds from start to files on disk. Three more Python runs the same day, the well, the buoy and the rowboat pictured under What you'll make, finished the texture stage in 17–20 seconds and the whole run in 69–79 seconds, so most of the variation is the N1 stage under load. Those three cost 27 credits each and came back with 4,946–5,051 triangles and 2.9–3.3 MB GLBs. The comparison in Step 5 sent the signpost run's mesh task back to retexture with the cottage picture as `image_style_url` in place of the concept: 10 credits, 17 seconds, the same 4,905 triangles. The gray mesh has `POSITION` data only and stands 0.95 m tall; N1 adds normals and UVs and scales the model to 2.0 m. The optimize step of the [three.js character recipe](../13-image-to-threejs-character/) (a 1,024 px WebP texture and meshopt compression) took each `prop.glb` to 0.20 MB with every triangle kept.
+The concept stage took 30 seconds, the mesh stage 8–11 seconds and the Meshy N1 texture stage 99–111 seconds, 144–160 seconds from start to files on disk. Three more Python runs the same day, the well, the buoy and the rowboat pictured under What you'll make, finished the texture stage in 17–20 seconds and the whole run in 69–79 seconds, so most of the variation is the N1 stage under load. Those three cost 27 credits each and came back with 4,946–5,051 triangles and 2.9–3.3 MB GLBs. The comparison in Step 5 sent the signpost run's mesh task back to retexture with the cottage picture as the style image in place of the concept: 10 credits, 17 seconds, the same 4,905 triangles. The gray mesh has `POSITION` data only and stands 0.95 m tall; N1 adds normals and UVs and scales the model to 2.0 m. The optimize step of the [three.js character recipe](../13-image-to-threejs-character/) (a 1,024 px WebP texture and meshopt compression) took each `prop.glb` to 0.20 MB with every triangle kept.
 
 ## Ways to extend it
 
 - **A whole prop set.** Loop over a list of descriptions with one reference image, at 27 credits a prop, as the four props under [What you'll make](#what-youll-make) were made.
-- **A picture of the prop itself.** When you already have art of the exact object you want, the concept stage has nothing to add: build the mesh from your picture with `image_url` and texture it from the same picture with `image_style_url`. Two stages, 15 credits. Use the concept stage when the art shows something else and you need new objects in its style.
+- **A picture of the prop itself.** When you already have art of the exact object you want, the concept stage has nothing to add: build the mesh from your picture with `image_url` and texture it from the same picture with `texture_image_url`. Two stages, 15 credits. Use the concept stage when the art shows something else and you need new objects in its style.
 - **Skins.** Restyle a prop's concept with Image to Image, keeping the shape and changing the colors and patterns, then run Meshy N1 again on the same mesh task. Each look costs 22 credits: 12 for the new concept and 10 for the texture.
-- **Your own blockout.** Render a gray model you made in Blender, have Image to Image draw it in the reference's style, then texture the model with Meshy N1 from that drawing, sending the file as `model_url` with `enable_original_uv: true` to keep your UV layout. 22 credits.
-- **Several views.** `multiview_image_urls` takes one to four views of the object, front first, in place of `image_style_url`.
+- **Your own blockout.** Render a gray model you made in Blender, have Image to Image draw it in the reference's style, then texture the model with Meshy N1 from that drawing, sending the file as `model_url` with `uv_mode: "preserve"` to keep your UV layout. 22 credits.
+- **Several views.** `multiview_image_urls` takes one to four views of the object, front first, in place of `texture_image_url`.
 
 ## Parameters worth changing
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`ai_model`](https://docs.meshy.ai/en/api/image-to-image#create-an-image-to-image-task) (image-to-image) | `"gpt-image-2-5-sunburst"` | 12 credits with reference images, as for every GPT Image model. `"nano-banana-pro"` costs 9 and `"nano-banana"` 3 |
-| [`prompt`](https://docs.meshy.ai/en/api/image-to-image#create-an-image-to-image-task) | the description plus fixed phrases | The fixed phrases ask for one whole object in a three-quarter front view on white, in the reference's art style, palette and brushwork, without naming what the reference shows |
-| [`reference_image_urls`](https://docs.meshy.ai/en/api/image-to-image#create-an-image-to-image-task) | the concept art as a data URI | One to five images, as public URLs or data URIs, up to 20 MB each |
-| [`aspect_ratio`](https://docs.meshy.ai/en/api/image-to-image#create-an-image-to-image-task) | `"1:1"` | A square concept frames a single prop. `"3:4"` suits a tall one |
-| [`model_type`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `"smart-topology"` | Builds the mesh directly at the face count |
-| [`ai_model`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"meshy-t2.5"` | The Smart Topology model of the recorded runs, and the default when `ai_model` is omitted. `"meshy-t2"` accepts 100 to 15,000 faces |
-| [`target_polycount`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `5000` | The target face count, from 100 to 30,000 on `meshy-t2.5`; the result lands near it |
-| [`should_texture`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `false` | A textured Smart Topology task uses Meshy 7 through the API and costs 15 credits. Untextured costs 5 and leaves the texture to Meshy N1 |
-| [`ai_model`](https://docs.meshy.ai/en/api/retexture#create-a-retexture-task) (retexture) | `"meshy-n1"` | Has to be named, because `latest` on retexture is Meshy 7. `"meshy-7"` with `enable_pbr: true` adds PBR maps and accepts a text prompt; it is a different texture model with different strengths |
-| [`image_style_url`](https://docs.meshy.ai/en/api/retexture#create-a-retexture-task) | the downloaded concept as a data URI | Meshy N1 reads it as the front view. Use the image the mesh was built from; a different image sets only a general style |
-| [`enable_pbr`](https://docs.meshy.ai/en/api/retexture#create-a-retexture-task) | `false` | `true` returns 400 with Meshy N1, as do `texture_resolution` `"4k"` or `"8k"`, `remove_lighting` with any value, and a text prompt without an image. None of them is charged |
-| [`target_formats`](https://docs.meshy.ai/en/api/retexture#create-a-retexture-task) | `["glb"]` | Add `"fbx"` for Unity or Unreal |
+| [`ai_model`](https://docs.meshy.ai/en/api/v2/image-to-image#create-an-image-to-image-task) (image-to-image) | `"gpt-image-2-5-sunburst"` | 12 credits with reference images, as for every GPT Image model. `"nano-banana-pro"` costs 9 and `"nano-banana"` 3 |
+| [`prompt`](https://docs.meshy.ai/en/api/v2/image-to-image#create-an-image-to-image-task) | the description plus fixed phrases | The fixed phrases ask for one whole object in a three-quarter front view on white, in the reference's art style, palette and brushwork, without naming what the reference shows |
+| [`reference_image_urls`](https://docs.meshy.ai/en/api/v2/image-to-image#create-an-image-to-image-task) | the concept art as a data URI | One to five images, as public URLs or data URIs, up to 20 MB each |
+| [`aspect_ratio`](https://docs.meshy.ai/en/api/v2/image-to-image#create-an-image-to-image-task) | `"1:1"` | A square concept frames a single prop. `"3:4"` suits a tall one |
+| [`background`](https://docs.meshy.ai/en/api/v2/image-to-image#create-an-image-to-image-task) | `"opaque"` | Keeps the plain white background the prompt asks for, as in the recorded runs. `"transparent"`, the default, removes the background and returns a transparent PNG |
+| [`ai_model`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `"meshy-t2.5"` | Meshy T2.5, the Smart Topology model of the recorded runs, which builds the mesh directly at the face count. `"meshy-t2"` accepts 100 to 15,000 faces |
+| [`target_polycount`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `5000` | The target face count, from 100 to 30,000 on `meshy-t2.5`; the result lands near it |
+| [`should_texture`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `false` | Untextured costs 5 credits and leaves the texture to the Meshy N1 stage. `true` with a `texture_model` textures the mesh in the same task, for 15 credits |
+| [`texture_model`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) (retexture) | `"meshy-n1"` | Retexture has no default texture model. `"meshy-7"` with `enable_pbr: true` adds PBR maps and accepts a text prompt; it is a different texture model with different strengths. See [texture models](https://docs.meshy.ai/en/api/v2/models#texture-models) |
+| [`texture_image_url`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) | the downloaded concept as a data URI | Meshy N1 reads it as the front view. Use the image the mesh was built from; a different image sets only a general style |
+| [`enable_pbr`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) | `false` | `true` returns 400 with Meshy N1, as do `texture_resolution` `"4k"` or `"8k"` and a `texture_prompt`. None of them is charged |
+| [`target_formats`](https://docs.meshy.ai/en/api/v2/retexture#create-a-retexture-task) | `["glb"]` | Add `"fbx"` for Unity or Unreal |
 
 Every stage names its model, the models of the recorded runs, so the recipe keeps running them when the API defaults change. Meshy N1 also accepts models of up to 7,999,999 triangles, so the same texture stage works on a denser mesh.

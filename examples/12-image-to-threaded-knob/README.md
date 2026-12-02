@@ -136,7 +136,7 @@ The recipe asks for the mesh only, as an STL. No textures are generated. The mes
 
 The recipe saves this picture as `model-thumbnail.png`. It's a side view, which makes it a good place to check the stem. The stem should stand straight, curve smoothly into the cap, and have nothing hanging below the cap's edge. You'll see the top of the cap in Step 8.
 
-You might expect the file to come in millimetres. It doesn't. An STL stores plain numbers without a unit, and this one measures about 1,900 units across. A slicer reads those numbers as millimetres and would show a knob almost two metres wide.
+You might expect the file to come at the knob's real size. It doesn't. An STL stores plain numbers without a unit, and Meshy scales the STL from Image to 3D to 150 on its longest side, whatever the object. A slicer reads those numbers as millimetres and would show a knob 150 mm wide, about four times the size of a real one.
 
 ## Step 6: The recipe sizes the knob and cuts the thread
 
@@ -236,7 +236,7 @@ The prompt archives old output because the recipe keeps its saved run in the out
 
 ## Technical details
 
-**Endpoints:** `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`, then `POST /openapi/v1/print/analyze` → `GET /openapi/v1/print/analyze/:id`, twice\
+**Endpoints:** `POST /openapi/v2/image-to-3d` → `GET /openapi/v2/tasks/:id`, then `POST /openapi/v2/print/analyze` → `GET /openapi/v2/tasks/:id`, twice\
 **Languages:** Python 3.10+ · TypeScript (Node 22+)\
 **Source:** [Python](python/main.py) · [TypeScript](typescript/main.ts)\
 **Last verified run measurements:** October 12, 2026 · [Sample result](sample-result.json)
@@ -300,7 +300,7 @@ If execution stops while the model request is in flight, the checkpoint, `output
 
 The excerpts below show the Python runner. The full [Python](python/main.py) and [TypeScript](typescript/main.ts) sources also checkpoint the model task, read and write binary STL, and build the GLB for the check.
 
-1. **Build the mesh.** `client.create` POSTs the image to `/openapi/v1/image-to-3d` with `should_texture` off and STL as the only format.
+1. **Build the mesh.** `client.create` POSTs the image to `/openapi/v2/image-to-3d` with `should_texture` off and STL as the only format.
 
 ```python
 model_id = client.create(
@@ -316,15 +316,15 @@ model_id = client.create(
 
    A printer uses only the shape, so the mesh-only request costs 20 credits instead of 30.
 
-2. **Wait for it and download it.** `client.wait` GETs `/openapi/v1/image-to-3d/:id` until the mesh is ready.
+2. **Wait for it and download it.** `client.wait` GETs `/openapi/v2/tasks/:id` until the mesh is ready. The shared client sends every request to `/openapi/v2` and reads every task from `GET /openapi/v2/tasks/:id`, with the results under `output`.
 
 ```python
-model = client.wait("image-to-3d", model_id, label="model")
-client.download(model["model_urls"]["stl"], output / "model.stl")
-client.download(model["thumbnail_url"], output / "model-thumbnail.png")
+model = client.wait(model_id, label="model")
+client.download(model["output"]["model_urls"]["stl"], output / "model.stl")
+client.download(model["output"]["thumbnail_url"], output / "model-thumbnail.png")
 ```
 
-3. **Make it a closed solid and set its size.** `close_gaps` removes the triangles on any edge not shared by exactly two triangles and fills each gap with a fan of new triangles that meet at the gap's centre; Manifold then refuses anything that is still not a closed solid. The STL from Image to 3D has no unit (its longest side is about 1,903), so the cap's width sets the scale.
+3. **Make it a closed solid and set its size.** `close_gaps` removes the triangles on any edge not shared by exactly two triangles and fills each gap with a fan of new triangles that meet at the gap's centre; Manifold then refuses anything that is still not a closed solid. The STL from Image to 3D has no unit and is scaled to 150 on its longest side whatever the object's real size, so the cap's width sets the scale.
 
 ```python
 vertices, triangles, replaced = close_gaps(*read_stl(output / "model.stl"))
@@ -342,7 +342,7 @@ thread = Manifold.extrude(CrossSection([points]), length, round(turns * 32), 360
 finished = knob - thread_cutter(state["screw"])
 ```
 
-5. **Check printability, with and without the hole.** `client.create` POSTs each version to `/openapi/v1/print/analyze` as a GLB data URI, with the printer type and the real height so the check measures wall thickness at print size. `part` is first the knob without the hole, then the finished knob.
+5. **Check printability, with and without the hole.** `client.create` POSTs each version to `/openapi/v2/print/analyze` as a GLB data URI, with the printer type and the real height so the check measures wall thickness at print size. `part` is first the knob without the hole, then the finished knob.
 
 ```python
 check_id = client.create(
@@ -353,10 +353,10 @@ check_id = client.create(
         "intended_print_height_mm": height,
     },
 )
-report = client.wait("print/analyze", check_id, label="check")["printability"]
+report = client.wait(check_id, label="check")["output"]["printability"]
 ```
 
-   The endpoint accepts STL by `https` URL, but rejects an STL data URI with `400 Only data:model/gltf-binary or data:model/gltf+json URLs are accepted on the model_url branch`, as [its docs](https://docs.meshy.ai/en/api/analyze-printability#create-an-analyze-printability-task) say, so `glb_data_uri` writes a minimal GLB: positions and triangle indices only, with height along the Y axis as glTF expects. The STL has height along Z, and a GLB written that way is measured lying on its side. The check rounds the print size to whole millimetres, so the size it reports can differ from the file's by a fraction of a millimetre.
+   The endpoint accepts STL by `https` URL, but rejects an STL data URI with `400` and the message `Only data:model/gltf-binary or data:model/gltf+json URLs are accepted on the model_url branch`, as [its docs](https://docs.meshy.ai/en/api/v2/analyze-printability#create-an-analyze-printability-task) say, so `glb_data_uri` writes a minimal GLB: positions and triangle indices only, with height along the Y axis as glTF expects. The STL has height along Z, and a GLB written that way is measured lying on its side. The check rounds the print size to whole millimetres, so the size it reports can differ from the file's by a fraction of a millimetre.
 
 ## What you get
 
@@ -376,11 +376,11 @@ The model stage generated in 29–34 seconds, the thread cut took about a second
 
 | Parameter | We use | Why |
 |---|---|---|
-| [`should_texture`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `false` | A printer prints the shape in whatever filament is loaded, so the mesh-only request saves 10 credits |
-| [`target_formats`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | `["stl"]` | The recipe reads the STL and writes its own. It could read a GLB instead; an STL is Z-up, a GLB Y-up |
-| [`geometry_resolution`](https://docs.meshy.ai/en/api/image-to-3d#create-an-image-to-3d-task) | omitted (`standard`) | `"2k"` builds a denser mesh for fine decoration, for 5 more credits |
-| [`printer_type`](https://docs.meshy.ai/en/api/analyze-printability#create-an-analyze-printability-task) | `"fdm"` | Sets the minimum wall: 1.0 mm for `fdm` (filament), 0.8 mm for `sla` (resin), 2.0 mm for `full_color` |
-| [`intended_print_height_mm`](https://docs.meshy.ai/en/api/analyze-printability#create-an-analyze-printability-task) | the knob's height | GLB input only, 1 to 1000. `intended_print_longest_side_mm` works with every format. Send at most one; without either, a GLB is checked at 150 mm tall. Both are rounded to whole millimetres |
+| [`should_texture`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) (image-to-3d) | `false` | A printer prints the shape in whatever filament is loaded, so the mesh-only request saves 10 credits |
+| [`target_formats`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | `["stl"]` | The recipe reads the STL and writes its own. It could read a GLB instead; an STL is Z-up, a GLB Y-up |
+| [`geometry_resolution`](https://docs.meshy.ai/en/api/v2/image-to-3d#create-an-image-to-3d-task) | omitted (`standard`) | `"2k"` builds a denser mesh for fine decoration, for 5 more credits |
+| [`printer_type`](https://docs.meshy.ai/en/api/v2/analyze-printability#create-an-analyze-printability-task) | `"fdm"` | Sets the minimum wall: 1.0 mm for `fdm` (filament), 0.8 mm for `sla` (resin), 2.0 mm for `full_color` |
+| [`intended_print_height_mm`](https://docs.meshy.ai/en/api/v2/analyze-printability#create-an-analyze-printability-task) | the knob's height | GLB input only, 1 to 1000. `intended_print_longest_side_mm` works with every format. Send at most one; without either, a GLB is checked at 150 mm tall. Both are rounded to whole millimetres |
 | [`SCREWS`](python/main.py) | `8-32`: 4.166 mm, 25.4/32 mm pitch; `M4`: 4.0 mm, 0.7 mm pitch | Add any 60-degree screw by its outside diameter and pitch, for example `"M3": (3.0, 0.5)` |
 | [`CLEARANCE_MM`](python/main.py) | `0.15` | Added to every radius of the hole. 0.15 mm took a real 8-32 screw in a PLA print from a Bambu Lab P1S; raise it if the screw binds. Resin prints usually need less |
 | [`CAP_DIAMETER_MM`](python/main.py) | `38.0` | The width of the cap; the knob is scaled evenly to it |

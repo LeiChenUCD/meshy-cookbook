@@ -104,7 +104,6 @@ def run(prompt: str | None = None, image: str | None = None, resume: bool = Fals
                 "image-to-3d",
                 {
                     "image_url": image_url,
-                    "model_type": "smart-topology",
                     "ai_model": "meshy-t2",
                     "target_polycount": 1000,
                     "should_texture": False,
@@ -116,26 +115,26 @@ def run(prompt: str | None = None, image: str | None = None, resume: bool = Fals
     model = None
     retexture_id = state["retexture_task_id"]
     if retexture_id is None:
-        model = client.wait("image-to-3d", model_id, label="model")
-        client.download(model["thumbnail_url"], output / "low-poly-prop-thumbnail.png")
+        model = client.wait(model_id, label="model")
+        client.download(model["output"]["thumbnail_url"], output / "low-poly-prop-thumbnail.png")
         with creating(checkpoint, state, "retexture"):
             retexture_id = client.create(
                 "retexture",
                 {
                     "input_task_id": model_id,
-                    "ai_model": "meshy-7",
-                    "text_style_prompt": state["prompt"],
-                    "enable_original_uv": False,
+                    "texture_model": "meshy-7",
+                    "texture_prompt": state["prompt"],
+                    "uv_mode": "regenerate",
                     "enable_pbr": True,
                     "target_formats": ["glb"],
                 },
             )
         state.update(retexture_task_id=retexture_id, creating=None)
         save_state(checkpoint, state)
-    task = client.wait("retexture", retexture_id, label="retexture")
-    client.download(task["model_urls"]["glb"], output / "restyled-prop.glb")
-    client.download(task["thumbnail_url"], output / "restyled-prop-thumbnail.png")
-    textures = task["texture_urls"][0]
+    task = client.wait(retexture_id, label="retexture")
+    client.download(task["output"]["model_urls"]["glb"], output / "restyled-prop.glb")
+    client.download(task["output"]["thumbnail_url"], output / "restyled-prop-thumbnail.png")
+    textures = task["output"]["texture_urls"][0]
     client.download(textures["base_color"], output / "base-color.png")
     client.download(textures["metallic"], output / "metallic.png")
     client.download(textures["roughness"], output / "roughness.png")

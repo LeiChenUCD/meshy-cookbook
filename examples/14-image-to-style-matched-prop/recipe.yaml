@@ -31,8 +31,8 @@ endpoints:
 - retexture
 model_policy: Every stage pins the model the sample results were recorded with. The
   concept stage uses gpt-image-2-5-sunburst, the mesh stage the Smart Topology model
-  meshy-t2.5, and the texture stage meshy-n1, which has to be named because latest
-  on Retexture is Meshy 7.
+  meshy-t2.5, and the texture stage sets texture_model to meshy-n1, which Retexture
+  requires because it has no default texture model.
 languages:
   python:
     runtime: Python 3.10+

@@ -4,7 +4,7 @@ description: "Create, adapt, import and place Meshy assets in Unreal Engine proj
 license: MIT
 metadata:
   author: meshy-dev
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # Meshy for Unreal

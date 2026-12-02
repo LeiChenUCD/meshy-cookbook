@@ -30,7 +30,8 @@ endpoints:
 - rigging
 - animations
 model_policy: The image-to-3d stage omits ai_model, so it follows the current latest
-  model. The rigging and animation endpoints have no model selection.
+  model, and textures it with texture_model meshy-7 (Meshy 7). The rigging and animation
+  endpoints have no model selection; rigging uses the default mixamo skeleton.
 languages:
   python:
     runtime: Python 3.10+

@@ -9,14 +9,16 @@ import type {
   TaskState,
 } from "./types"
 
-const BASE = "https://api.meshy.ai/openapi"
+const BASE = "https://api.meshy.ai/openapi/v2"
 
+/** The endpoint that creates each kind of task. Every task is read from
+ * `/tasks/<id>`, whatever created it. */
 const ENDPOINT: Record<TaskKind, string> = {
-  preview: "/v2/text-to-3d",
-  refine: "/v2/text-to-3d",
-  rig: "/v1/rigging",
-  animate: "/v1/animations",
-  motion: "/v1/text-to-motion",
+  mesh: "/text-to-3d",
+  texture: "/retexture",
+  rig: "/rigging",
+  animate: "/animations",
+  motion: "/text-to-motion",
 }
 
 const KINDS = Object.keys(ENDPOINT) as TaskKind[]
@@ -71,8 +73,8 @@ async function viaCli(path: string, body?: unknown) {
   }
 }
 
-/** One Meshy request. Returns the response body and, over HTTP, how long
- * Meshy asks pollers to wait. */
+/** One Meshy request to a path under /openapi/v2. Returns the response body
+ * and, over HTTP, how long Meshy asks pollers to wait. */
 async function meshy(
   auth: MeshyAuth | undefined,
   path: string,
@@ -106,19 +108,20 @@ async function meshy(
 
 function requestBody(input: CreateTaskInput) {
   switch (input.kind) {
-    case "preview":
+    case "mesh":
       return {
-        mode: "preview",
         prompt: input.prompt,
         ai_model: "latest",
         pose_mode: "a-pose",
         should_remesh: true,
         target_polycount: 60000,
+        should_texture: false,
       }
-    case "refine":
+    case "texture":
       return {
-        mode: "refine",
-        preview_task_id: input.previewTaskId,
+        input_task_id: input.meshTaskId,
+        texture_model: "meshy-7",
+        texture_prompt: input.prompt,
         enable_pbr: true,
       }
     case "rig":
@@ -137,29 +140,30 @@ async function createTask(
   auth?: MeshyAuth,
 ): Promise<string> {
   const { data } = await meshy(auth, ENDPOINT[input.kind], requestBody(input))
-  return (data as { result: string }).result
+  return (data as { id: string }).id
 }
 
+/** The fields the app reads from Meshy's task object. Results are under
+ * `output`, which is null until the task succeeds. */
 interface RawTask {
   status: TaskState["status"]
   progress?: number
-  task_error?: { message?: string }
-  model_urls?: { glb?: string }
-  result?: {
-    rigged_character_glb_url?: string
-    basic_animations?: { walking_glb_url?: string; running_glb_url?: string }
-    animation_glb_url?: string
-  }
+  task_error?: { message?: string } | null
+  output?: {
+    model_urls?: { glb?: string }
+    rigged_character_glb_url?: string | null
+    basic_animations?: {
+      walking_glb_url?: string | null
+      running_glb_url?: string | null
+    }
+    animation_glb_url?: string | null
+  } | null
 }
 
-async function rawTask(
-  auth: MeshyAuth | undefined,
-  kind: TaskKind,
-  id: string,
-) {
+async function rawTask(auth: MeshyAuth | undefined, id: string) {
   const { data, retryAfter } = await meshy(
     auth,
-    `${ENDPOINT[kind]}/${encodeURIComponent(id)}`,
+    `/tasks/${encodeURIComponent(id)}`,
   )
   return { task: data as RawTask, retryAfter: retryAfter ?? 3 }
 }
@@ -171,15 +175,16 @@ function assetUrl(kind: TaskKind, id: string, file: string) {
 /** The signed download URL behind one of a task's files. They expire, so the
  * browser only ever sees `assetUrl` and this resolves a fresh one per request. */
 function signedUrl(task: RawTask, file: string) {
+  const output = task.output
   switch (file) {
     case "model":
-      return task.model_urls?.glb ?? task.result?.rigged_character_glb_url
+      return output?.model_urls?.glb ?? output?.rigged_character_glb_url
     case "walking":
-      return task.result?.basic_animations?.walking_glb_url
+      return output?.basic_animations?.walking_glb_url
     case "running":
-      return task.result?.basic_animations?.running_glb_url
+      return output?.basic_animations?.running_glb_url
     case "animation":
-      return task.result?.animation_glb_url
+      return output?.animation_glb_url
   }
 }
 
@@ -188,7 +193,7 @@ async function getTask(
   id: string,
   auth?: MeshyAuth,
 ): Promise<TaskState> {
-  const { task, retryAfter } = await rawTask(auth, kind, id)
+  const { task, retryAfter } = await rawTask(auth, id)
   const state: TaskState = {
     id,
     kind,
@@ -215,13 +220,8 @@ async function getTask(
   return state
 }
 
-async function getAsset(
-  kind: TaskKind,
-  id: string,
-  file: string,
-  auth?: MeshyAuth,
-) {
-  const { task } = await rawTask(auth, kind, id)
+async function getAsset(id: string, file: string, auth?: MeshyAuth) {
+  const { task } = await rawTask(auth, id)
   const url = signedUrl(task, file)
   if (!url) throw new MeshyError("That file isn't available", 404)
   if (new URL(url).hostname !== "assets.meshy.ai") {
@@ -235,7 +235,7 @@ let library: { at: number; items: LibraryAnimation[] } | undefined
 async function getLibrary(auth?: MeshyAuth): Promise<LibraryAnimation[]> {
   const using = requireAuth(auth)
   if (library && Date.now() - library.at < 3_600_000) return library.items
-  const { data } = await meshy(using, "/v1/animations/library")
+  const { data } = await meshy(using, "/animations/library")
   const raw = data as RawAnimation[] | { result?: RawAnimation[] }
   const list = Array.isArray(raw) ? raw : (raw.result ?? [])
   const items = list
@@ -259,7 +259,7 @@ interface RawAnimation {
 }
 
 async function getBalance(key: string): Promise<number> {
-  const { data } = await meshy({ kind: "key", key }, "/v1/balance")
+  const { data } = await meshy({ kind: "key", key }, "/balance")
   return (data as { balance: number }).balance
 }
 

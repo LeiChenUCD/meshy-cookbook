@@ -26,9 +26,9 @@ outputs:
 endpoints:
 - image-to-3d
 - retexture
-model_policy: Both stages pin ai_model to the models an omitted value ran when the
-  sample results were recorded. The model stage sets model_type to smart-topology
-  with meshy-t2, as cookbook 02 does; the retexture stage uses meshy-7.
+model_policy: Both stages name the models of the recorded sample results. The model
+  stage sets ai_model to meshy-t2, the Smart Topology model of cookbook 02; the retexture
+  stage sets texture_model to meshy-7.
 languages:
   python:
     runtime: Python 3.10+

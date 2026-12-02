@@ -27,7 +27,7 @@ endpoints:
 - image-to-3d
 - remesh
 model_policy: The image-to-3d stage omits ai_model, so it follows the current latest
-  model. The remesh endpoint has no model selection.
+  model, and sets texture_model to meshy-7. The remesh endpoint has no model selection.
 languages:
   python:
     runtime: Python 3.10+

@@ -32,12 +32,14 @@ outputs:
 - glb
 endpoints:
 - text-to-3d
+- retexture
 - rigging
 - animations
 - text-to-motion
-model_policy: The text-to-3d preview sends ai_model latest, so it follows Meshy's
-  current model, and the refine textures that preview. Text to Motion uses mode prime.
-  The rigging and animation endpoints have no model selection. The AI director uses
+model_policy: The text-to-3d mesh task sends ai_model latest with should_texture
+  false, so it follows Meshy's current model, and Retexture paints it with texture_model
+  meshy-7 (Meshy 7). Text to Motion uses mode prime. The rigging and animation endpoints
+  have no model selection; rigging uses the default mixamo skeleton. The AI director uses
   Claude Sonnet 5.5, through an Anthropic API key or Vercel AI Gateway; AGENT_ANTHROPIC_MODEL
   and AGENT_MODEL name others.
 app:
@@ -134,7 +136,10 @@ verification_note: 'Two characters generated in the app''s live mode on November
   then an animation task, 3). Stage times come from task creation times and the Last-Modified
   time of each task''s GLB. The pictured stage is this recipe''s app in Chrome on macOS,
   loading the robot run''s downloaded files. The AI director was not run with a model
-  for this recipe; the agent bridge it drives is covered by the app''s tests.'
+  for this recipe; the agent bridge it drives is covered by the app''s tests. The
+  app now paints the mesh with a Retexture task and reads every task from the v2
+  Tasks route. On December 2, 2026 the app''s server code made one character through
+  that flow outside the page, for 20, 10, 5 and 3 credits; the page was not run again.'
 previews:
 - path: assets/studio.png
   alt: Character Studio with a copper robot barista in a green apron standing idle

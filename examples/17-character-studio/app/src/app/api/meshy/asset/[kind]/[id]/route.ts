@@ -11,7 +11,7 @@ async function GET(
     return Response.json({ error: "Unknown task kind" }, { status: 400 })
   }
   try {
-    const asset = await getAsset(kind, id, file, meshyAuth(request))
+    const asset = await getAsset(id, file, meshyAuth(request))
     if (!asset.ok || !asset.body) {
       return Response.json({ error: "Download failed" }, { status: 502 })
     }

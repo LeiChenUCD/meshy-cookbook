@@ -28,11 +28,11 @@ test("a failed rig still shows the textured mesh", () => {
   const failed = character({
     stage: "failed",
     error: "Rigging failed",
-    modelUrl: "/api/meshy/asset/refine/tex?file=model",
+    modelUrl: "/api/meshy/asset/texture/tex?file=model",
     textured: true,
   })
   expect(stageView(failed)).toBe("failed-model")
-  expect(stageModelUrl(failed)).toBe("/api/meshy/asset/refine/tex?file=model")
+  expect(stageModelUrl(failed)).toBe("/api/meshy/asset/texture/tex?file=model")
   expect(isBuilding(failed)).toBe(false)
 })
 
@@ -52,7 +52,7 @@ test("a mesh still generating shows the build view", () => {
 test("a failed mesh with nothing to show is empty of a model", () => {
   const failed = character({
     stage: "failed",
-    error: "Preview failed",
+    error: "Mesh failed",
     modelUrl: undefined,
   })
   expect(stageView(failed)).toBe("failed")

@@ -4,8 +4,8 @@ The tutorial is [../README.md](../README.md). Read it before running or changing
 
 - A Next.js app built on the published `@ui-sdk/*` packages. Before writing UI, read the skill that ships with the SDK, `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` (the package may be installed at the repository root), then the component pages it points to in `@ui-sdk/react/docs/`.
 - Every control an agent should drive is a UI SDK component with an accessible name. `src/components/studio-agent.test.tsx` enforces that.
-- Server code talks to Meshy; the browser never sees the API key or Meshy's signed asset URLs. Generating a character costs about 38 credits and a generated motion about 13: tell the user the cost and wait for their approval before pressing either button.
-- Without a key, the server can use the Meshy CLI's sign-in by running `meshy api` (`src/lib/meshy-cli.ts`). Never read, copy or edit the CLI's config folder or credential files; only the CLI touches them.
+- Server code talks to Meshy API v2 in `src/lib/meshy.ts`: it creates each task on its own endpoint and reads every task from `/openapi/v2/tasks/<id>`. The browser never sees the API key or Meshy's signed asset URLs. Generating a character costs about 38 credits and a generated motion about 13: tell the user the cost and wait for their approval before pressing either button.
+- Without a key, the server can use the Meshy CLI's sign-in by running `meshy api ... --v2` (`src/lib/meshy-cli.ts`). Never read, copy or edit the CLI's config folder or credential files; only the CLI touches them.
 - Before committing: `npm run check` (route types, TypeScript and the tests) and `npm run build`.
 
 <!-- BEGIN:nextjs-agent-rules -->

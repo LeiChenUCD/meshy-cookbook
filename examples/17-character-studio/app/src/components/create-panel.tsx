@@ -27,7 +27,7 @@ import { KeysDialog } from "./keys-dialog"
 
 const STAGES: { id: Stage; label: string; hint: string }[] = [
   { id: "mesh", label: "Sculpting mesh", hint: "Meshy text to 3D" },
-  { id: "texture", label: "Painting textures", hint: "PBR refine" },
+  { id: "texture", label: "Painting textures", hint: "Meshy retexture, PBR" },
   { id: "rig", label: "Rigging skeleton", hint: "Auto-rig" },
   { id: "idle", label: "Teaching it to idle", hint: "Animation retarget" },
 ]

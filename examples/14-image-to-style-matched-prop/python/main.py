@@ -125,6 +125,7 @@ def run(
                     ),
                     "reference_image_urls": [reference_url],
                     "aspect_ratio": "1:1",
+                    "background": "opaque",
                 },
             )
         state.update(concept_task_id=concept_id, creating=None)
@@ -132,14 +133,13 @@ def run(
     concept = None
     mesh_id = state["mesh_task_id"]
     if mesh_id is None:
-        concept = client.wait("image-to-image", concept_id, label="concept")
-        client.download(concept["image_urls"][0], output / "prop-concept.png")
+        concept = client.wait(concept_id, label="concept")
+        client.download(concept["output"]["image_urls"][0], output / "prop-concept.png")
         with creating(checkpoint, state, "mesh"):
             mesh_id = client.create(
                 "image-to-3d",
                 {
                     "input_task_id": concept_id,
-                    "model_type": "smart-topology",
                     "ai_model": "meshy-t2.5",
                     "target_polycount": 5000,
                     "should_texture": False,
@@ -151,7 +151,7 @@ def run(
     mesh = None
     texture_id = state["texture_task_id"]
     if texture_id is None:
-        mesh = client.wait("image-to-3d", mesh_id, label="mesh")
+        mesh = client.wait(mesh_id, label="mesh")
         # Retexture takes no image task ID, and the concept's signed link expires, so send the saved file.
         concept_url = Meshy.data_uri(output / "prop-concept.png")
         with creating(checkpoint, state, "texture"):
@@ -159,17 +159,17 @@ def run(
                 "retexture",
                 {
                     "input_task_id": mesh_id,
-                    "ai_model": "meshy-n1",
-                    "image_style_url": concept_url,
+                    "texture_model": "meshy-n1",
+                    "texture_image_url": concept_url,
                     "enable_pbr": False,
                     "target_formats": ["glb"],
                 },
             )
         state.update(texture_task_id=texture_id, creating=None)
         save_state(checkpoint, state)
-    texture = client.wait("retexture", texture_id, label="texture")
-    client.download(texture["model_urls"]["glb"], output / "prop.glb")
-    client.download(texture["thumbnail_url"], output / "prop-thumbnail.png")
+    texture = client.wait(texture_id, label="texture")
+    client.download(texture["output"]["model_urls"]["glb"], output / "prop.glb")
+    client.download(texture["output"]["thumbnail_url"], output / "prop-thumbnail.png")
     if concept is not None:
         credits = f"{concept['consumed_credits'] + mesh['consumed_credits'] + texture['consumed_credits']} credits total"
     elif mesh is not None:

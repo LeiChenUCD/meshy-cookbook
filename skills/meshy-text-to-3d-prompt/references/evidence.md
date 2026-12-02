@@ -1,6 +1,6 @@
-# Evidence: Text to 3D preview prompts
+# Evidence: Text to 3D prompts
 
-Live runs from 2026-10-07 on `POST https://api.meshy.ai/openapi/v2/text-to-3d` with `ai_model: "latest"` (Meshy 7.1) unless noted. Each comparison is one sample per arm unless a count is given, so the results show what a wording controls, not how often it succeeds.
+Live runs from 2026-10-07 on `POST https://api.meshy.ai/openapi/v2/text-to-3d` with `ai_model: "latest"` (Meshy 7.1) unless noted. Each run made an untextured mesh first, as a mesh-only stage at the price `should_texture: false` costs today; the meshes that went on to texturing were textured in a second stage, as Retexture with `input_task_id` does now. Below, "mesh" means that untextured first task. Each comparison is one sample per arm unless a count is given, so the results show what a wording controls, not how often it succeeds.
 
 ## Formula versus bare prompt (helmet)
 
@@ -11,9 +11,9 @@ Live runs from 2026-10-07 on `POST https://api.meshy.ai/openapi/v2/text-to-3d` w
 
 20 credits each.
 
-## What detailed previews dropped, misread or added
+## What detailed meshes dropped, misread or added
 
-| Prompt asked for | Preview produced | Kind |
+| Prompt asked for | Mesh produced | Kind |
 |---|---|---|
 | Dented battle-worn surface (helmet) | Smooth surface | Dropped |
 | Pointed hinged visor (helmet) | Pointed visor, no hinge | Dropped |
@@ -27,11 +27,11 @@ Live runs from 2026-10-07 on `POST https://api.meshy.ai/openapi/v2/text-to-3d` w
 
 The largest and most common shapes were followed; small surface detail and specific accessories were not. Dwarf prompt: "A stocky dwarf blacksmith, short broad body with an oversized head and large hands, thick braided beard reaching the belt, knee-length apron split between the legs over a belted tunic, rolled sleeves, heavy boots, stylized proportions, single standalone character". The first run used `pose_mode: "a-pose"`; the second wrote the A-pose in the prompt with no `pose_mode`.
 
-## Pose: 18 character previews, no standard A-pose
+## Pose: 18 character meshes, no standard A-pose
 
 A standard A-pose means arms straight, angled about 45 degrees down, clear of the body.
 
-| Preview setup | Previews | Arms clear of the body | Standard A-pose | Pose seen |
+| Mesh setup | Meshes | Arms clear of the body | Standard A-pose | Pose seen |
 |---|---|---|---|---|
 | `pose_mode: "a-pose"`, `latest` | 6 | 6 | 0 | Arms spread, elbows bent, palms up |
 | `pose_mode` and A-pose words in the prompt, `latest` | 5 | 5 | 0 | Arms spread, elbows bent, palms up |
@@ -41,22 +41,22 @@ A standard A-pose means arms straight, angled about 45 degrees down, clear of th
 
 `pose_mode` is applied (the same pose came back in 11 of 11 runs with it), but on Text to 3D it gives an arms-out, palms-up pose. The A-pose words used: "standing in an A-pose with arms straight and angled down about 45 degrees away from the body, hands open and clear of the body, legs slightly apart".
 
-One arms-out preview was remeshed, retextured and rigged: 24 joints, clean weights, no forearm or hand vertex weighted to the torso. But the bind pose has the elbows bent 75° against 19 to 29° on image-route rigs, and in Meshy's walking animation the hands do not face naturally. So the Text to 3D pose rigs but is not usable for animated characters. Pose words alone are not usable either: hands on hips and arms at the sides fuse the arms to the torso in the mesh.
+One arms-out mesh was remeshed, retextured and rigged: 24 joints, clean weights, no forearm or hand vertex weighted to the torso. But the bind pose has the elbows bent 75° against 19 to 29° on image-route rigs, and in Meshy's walking animation the hands do not face naturally. So the Text to 3D pose rigs but is not usable for animated characters. Pose words alone are not usable either: hands on hips and arms at the sides fuse the arms to the torso in the mesh.
 
 ## T-pose (2026-11-11)
 
-The dwarf prompt above with `pose_mode: "t-pose"`, three previews on `latest` with `should_remesh: true` and `target_polycount: 30000` (20 credits each) and three on `model_type: "smart-topology"`, `ai_model: "meshy-t2.5"`, `target_polycount: 30000` (5 credits each).
+The dwarf prompt above with `pose_mode: "t-pose"`, three meshes on `latest` with `should_remesh: true` and `target_polycount: 30000` (20 credits each) and three on Smart Topology, `ai_model: "meshy-t2.5"`, `target_polycount: 30000` (5 credits each).
 
-| Preview setup | Previews | T-pose | Pose seen |
+| Mesh setup | Meshes | T-pose | Pose seen |
 |---|---|---|---|
 | `pose_mode: "t-pose"`, `latest` | 3 | 3 | Arms out and roughly level (one a little lower), palms down |
 | `pose_mode: "t-pose"`, `meshy-t2.5` | 3 | 3 | Arms level, palms down |
 
-Unlike `"a-pose"`, `"t-pose"` gives the pose it names on Text to 3D. The first preview of each was refined with `enable_pbr: true` and a texture prompt (10 credits) and rigged (5): 24 joints, no forearm or hand vertex weighted to the torso, walking and running clips that play. Bind pose: upper arms 24 to 34° below horizontal, elbows bent 22 to 31°. The `meshy-t2.5` model had small floating fragments at the wrists. The image skill's `references/rig-ready-characters.md` compares these rigs with the image-route rigs.
+Unlike `"a-pose"`, `"t-pose"` gives the pose it names on Text to 3D. The first mesh of each was textured with Meshy 7, `enable_pbr: true` and a texture prompt (10 credits) and rigged (5): 24 joints, no forearm or hand vertex weighted to the torso, walking and running clips that play. Bind pose: upper arms 24 to 34° below horizontal, elbows bent 22 to 31°. The `meshy-t2.5` model had small floating fragments at the wrists. The image skill's `references/rig-ready-characters.md` compares these rigs with the image-route rigs.
 
-## Face counts of raw previews
+## Face counts of raw meshes
 
-| Preview | Faces (triangles) |
+| Mesh | Faces (triangles) |
 |---|---|
 | Dwarf, A-pose in the prompt | 2,329,628 |
 | Dwarf, `pose_mode: "a-pose"` | 1,325,402 |
@@ -67,11 +67,11 @@ All four exceed the 380,000-triangle limit the Rigging API sets. Counts were rea
 
 ## Remesh at generation
 
-A preview with the dwarf prompt, `pose_mode: "a-pose"`, `should_remesh: true`, `target_polycount: 30000` came out at 31,105 faces. The refine kept 31,105 and rigging accepted the refine task directly: 24 joints, no forearm or hand vertex weighted to the torso. 35 credits (20 + 10 + 5) against 40 with a separate Remesh call. At 31,000 faces the mesh is smoother and the beard braids are softer, but the overall form holds.
+A mesh with the dwarf prompt, `pose_mode: "a-pose"`, `should_remesh: true`, `target_polycount: 30000` came out at 31,105 faces. Texturing kept 31,105 and rigging accepted the textured task directly: 24 joints, no forearm or hand vertex weighted to the torso. 35 credits (20 + 10 + 5) against 40 with a separate Remesh call. At 31,000 faces the mesh is smoother and the beard braids are softer, but the overall form holds.
 
 ## Props (2026-10-20)
 
-Six props, one formula preview each on `latest` (Meshy 7.1), plus a two-to-four-word bare prompt for three of them. Every mesh was rendered untextured from the front, a raised three-quarter angle, both sides and the back. The same six ideas also went through the image route (see the image skill's evidence file). One sample per arm, 20 credits per preview.
+Six props, one formula mesh each on `latest` (Meshy 7.1), plus a two-to-four-word bare prompt for three of them. Every mesh was rendered untextured from the front, a raised three-quarter angle, both sides and the back. The same six ideas also went through the image route (see the image skill's evidence file). One sample per arm, 20 credits per mesh.
 
 ### Formula versus bare
 
@@ -107,19 +107,20 @@ Formula prompts:
 Findings:
 
 - The formula gave the requested kind of object in 3 of 3 bare comparisons. Each bare prompt let the model choose the design.
-- The object type and its main parts were followed on every prop. The previews missed these words: a style word that sets the whole look ("cartoon" gave a realistic van in 3 of 3, even when moved up front with "toy-like" and "exaggerated chunky proportions"), proportion words ("oversized rounded cab", "squat fuel tank", "tall cargo box"), part counts (five spindles became four slats), the shapes of small parts ("round chimney" was square in 2 of 2), and the size of a thin part ("large round loop handle arching over the top" became a small hook).
+- The object type and its main parts were followed on every prop. The meshes missed these words: a style word that sets the whole look ("cartoon" gave a realistic van in 3 of 3, even when moved up front with "toy-like" and "exaggerated chunky proportions"), proportion words ("oversized rounded cab", "squat fuel tank", "tall cargo box"), part counts (five spindles became four slats), the shapes of small parts ("round chimney" was square in 2 of 2), and the size of a thin part ("large round loop handle arching over the top" became a small hook).
 - "Window panels" gave solid panels; "window openings" cut through them.
 - Ground-level details on a building ("low raised foundation", "flower box") came with an added ring of terrain. Without those details, the walls ended on a flat base.
-- Raw face counts ran from 47,142 (sword) to 2,174,244 (cottage, a 52 MB GLB). Eight of the ten formula previews and two of the three bare previews were over 300,000.
+- Raw face counts ran from 47,142 (sword) to 2,174,244 (cottage, a 52 MB GLB). Eight of the ten formula meshes and two of the three bare meshes were over 300,000.
 
 
-## Task object gaps
+## What the task object reports
 
-The preview task object returns `consumed_credits`, `created_at`, `finished_at`, `id`, `mode`, `model_type`, `model_urls`, `name`, `progress`, `prompt`, `started_at`, `status`, `task_error`, `texture_image_url`, `texture_prompt`, `texture_urls`, `thumbnail_url`, `type`. It does not return `ai_model`, `pose_mode`, `should_remesh` or a face count, so log request bodies on the client if you need to verify which model or pose ran.
+Read Text to 3D tasks with `GET /openapi/v2/tasks/{id}`: the results are in `output` (`model_urls`, `thumbnail_url`, `texture_urls`), and `input` holds the parameters you sent, as you sent them. `input` leaves out the defaults Meshy filled in, so a model or pose you didn't send isn't recorded, and no field reports the face count: count it in the GLB. Log the request body on the client if you need to verify a run later.
 
 ## Sources
 
-- [Text to 3D API](https://docs.meshy.ai/api/text-to-3d): `prompt` and `texture_prompt` max 800 characters; `target_polycount` 100 to 300,000 with `should_remesh` (default 30,000), 100 to 30,000 on `meshy-t2.5` (default 15,000) and 100 to 15,000 on `meshy-t2` (default 4,000); `model_type: "smart-topology"` defaults to `meshy-t2.5` and makes triangles only; `pose_mode` values `a-pose` and `t-pose`; `lowpoly` retires 2026-11-30.
+- [Text to 3D API](https://docs.meshy.ai/en/api/v2/text-to-3d): `prompt` and `texture_prompt` max 800 characters; `should_texture: false` makes the mesh only, and a textured request needs `texture_model`; `target_polycount` 100 to 300,000 with `should_remesh` (default 30,000), 100 to 30,000 on `meshy-t2.5` (default 15,000) and 100 to 15,000 on `meshy-t2` (default 4,000); Smart Topology models make triangles only; `pose_mode` values `a-pose` and `t-pose`.
+- [Tasks](https://docs.meshy.ai/en/api/v2/tasks): `GET /openapi/v2/tasks/{id}` reads every task; results in `output`, the request as sent in `input`.
 - [Prompting Best Practices](https://docs.meshy.ai/webapp/guides/prompting): "key information placed first carries the highest weight"; "stone and wood and metal and glass" listed as a bad prompt.
-- [Rigging API](https://docs.meshy.ai/api/rigging): at most 380,000 triangles (a quad counts as two), remesh to 300,000 or less first; textured humanoid models only.
-- [Pricing](https://docs.meshy.ai/api/pricing).
+- [Rigging API](https://docs.meshy.ai/en/api/v2/rigging): at most 380,000 triangles (a quad counts as two), remesh to 300,000 or less first.
+- [Pricing](https://docs.meshy.ai/en/api/pricing): the mesh 20 credits on Meshy 7.1 and Meshy 6, 5 on Meshy 6 Lite and Smart Topology; the texture 10 more (15 at 8K) in the same call or as Retexture.

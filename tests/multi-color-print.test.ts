@@ -4,20 +4,21 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, test } from "node:test";
-import { MeshyAPIError, type Task } from "../shared/typescript/meshy.js";
+import { MeshyAPIError, type FinishedTask } from "../shared/typescript/meshy.js";
 import { run } from "../examples/11-image-to-multi-color-print/typescript/main.js";
 
 const blockNetwork: typeof fetch = async () => { throw new Error("Unexpected HTTP request in offline test"); };
 globalThis.fetch = blockNetwork;
 afterEach(() => { globalThis.fetch = blockNetwork; });
 
-const MODEL_PAYLOAD = { should_texture: true, enable_pbr: false, target_formats: ["glb"] };
+const MODEL_PAYLOAD = { should_texture: true, texture_model: "meshy-7", enable_pbr: false, target_formats: ["glb"] };
 const PRINT_PAYLOAD = { input_task_id: "model-id", max_colors: 4, style: "realistic" };
 
-function task(endpoint: string, id: string): Task {
-  const base = { id, status: "SUCCEEDED" as const, progress: 100, image_urls: [], thumbnail_url: "https://example.invalid/preview" };
-  if (endpoint === "print/multi-color") return { ...base, consumed_credits: 10, model_urls: { glb: "", "3mf": "https://example.invalid/print.3mf?signature=private" } };
-  return { ...base, consumed_credits: 30, model_urls: { glb: "https://example.invalid/model.glb?signature=private" } };
+function task(id: string): FinishedTask {
+  const base = { id, type: "image-to-3d", status: "SUCCEEDED" as const, progress: 100, task_error: null };
+  const output = { image_urls: [], thumbnail_url: "https://example.invalid/preview" };
+  if (id === "print-id") return { ...base, type: "print-multi-color", consumed_credits: 10, output: { ...output, model_urls: { glb: "", "3mf": "https://example.invalid/print.3mf?signature=private" } } };
+  return { ...base, consumed_credits: 30, output: { ...output, model_urls: { glb: "https://example.invalid/model.glb?signature=private" } } };
 }
 
 function fakeClient() {
@@ -30,7 +31,7 @@ function fakeClient() {
       created.push({ endpoint, payload });
       return endpoint === "print/multi-color" ? "print-id" : "model-id";
     },
-    async wait(endpoint: string, id: string, _label?: string) { waited.push(id); return task(endpoint, id); },
+    async wait(id: string, _label?: string) { waited.push(id); return task(id); },
     async download(_url: string, dest: string) { downloaded.push(basename(dest)); return dest; },
   };
 }

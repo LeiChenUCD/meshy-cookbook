@@ -4,20 +4,22 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, test } from "node:test";
-import { MeshyAPIError, type Task } from "../shared/typescript/meshy.js";
+import { MeshyAPIError, type FinishedTask } from "../shared/typescript/meshy.js";
 import { run } from "../examples/08-image-to-simplified-prop/typescript/main.js";
 
 const blockNetwork: typeof fetch = async () => { throw new Error("Unexpected HTTP request in offline test"); };
 globalThis.fetch = blockNetwork;
 afterEach(() => { globalThis.fetch = blockNetwork; });
 
-const MODEL_PAYLOAD = { should_texture: true, enable_pbr: true, target_formats: ["glb"] };
+const MODEL_PAYLOAD = { should_texture: true, texture_model: "meshy-7", enable_pbr: true, target_formats: ["glb"] };
 const REMESH_PAYLOAD = { input_task_id: "model-id", topology: "quad", target_polycount: 20000, target_formats: ["glb", "fbx"] };
 
-function task(endpoint: string, id: string): Task {
-  return { id, status: "SUCCEEDED", progress: 100, image_urls: [],
-    model_urls: { glb: "https://example.invalid/model.glb?signature=private", fbx: "https://example.invalid/model.fbx" },
-    thumbnail_url: "https://example.invalid/preview", consumed_credits: endpoint === "remesh" ? 5 : 30 };
+function task(id: string): FinishedTask {
+  const remesh = id === "remesh-id";
+  return { id, type: remesh ? "remesh" : "image-to-3d", status: "SUCCEEDED", progress: 100,
+    consumed_credits: remesh ? 5 : 30, task_error: null,
+    output: { image_urls: [], model_urls: { glb: "https://example.invalid/model.glb?signature=private", fbx: "https://example.invalid/model.fbx" },
+      thumbnail_url: "https://example.invalid/preview" } };
 }
 
 function fakeClient() {
@@ -30,7 +32,7 @@ function fakeClient() {
       created.push({ endpoint, payload });
       return endpoint === "remesh" ? "remesh-id" : "model-id";
     },
-    async wait(endpoint: string, id: string, _label?: string) { waited.push(id); return task(endpoint, id); },
+    async wait(id: string, _label?: string) { waited.push(id); return task(id); },
     async download(_url: string, dest: string) { downloaded.push(basename(dest)); return dest; },
   };
 }

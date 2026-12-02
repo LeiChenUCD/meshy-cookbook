@@ -16,13 +16,15 @@ spec = importlib.util.spec_from_file_location("text_to_3d", ROOT / "examples/07-
 recipe = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recipe)
 
-PREVIEW_PAYLOAD = {"mode": "preview", "prompt": recipe.SAMPLE_PROMPT, "should_remesh": False, "target_formats": ["glb"]}
-REFINE_PAYLOAD = {"mode": "refine", "preview_task_id": "preview-id", "enable_pbr": True, "target_formats": ["glb"]}
+MESH_PAYLOAD = {"prompt": recipe.SAMPLE_PROMPT, "should_texture": False, "should_remesh": False, "target_formats": ["glb"]}
+TEXTURE_PAYLOAD = {"input_task_id": "mesh-id", "texture_model": "meshy-7", "texture_prompt": recipe.SAMPLE_PROMPT,
+                   "enable_pbr": True, "target_formats": ["glb"]}
 
 
-def task(endpoint, task_id):
-    return {"id": task_id, "status": "SUCCEEDED", "progress": 100, "consumed_credits": 10 if task_id == "refine-id" else 20,
-            "model_urls": {"glb": "https://example.invalid/model.glb?signature=private"}, "thumbnail_url": "https://example.invalid/preview"}
+def task(task_id, label=""):
+    return {"id": task_id, "type": "retexture" if task_id == "texture-id" else "text-to-3d", "status": "SUCCEEDED", "progress": 100,
+            "consumed_credits": 10 if task_id == "texture-id" else 20, "task_error": None,
+            "output": {"model_urls": {"glb": "https://example.invalid/model.glb?signature=private"}, "thumbnail_url": "https://example.invalid/preview"}}
 
 
 class TextTo3dPropTests(unittest.TestCase):
@@ -31,11 +33,11 @@ class TextTo3dPropTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.output = Path(self.directory.name)
         self.client = MagicMock()
-        self.client.create.side_effect = ["preview-id", "refine-id"]
-        self.client.wait.side_effect = lambda endpoint, task_id, label="": task(endpoint, task_id)
+        self.client.create.side_effect = ["mesh-id", "texture-id"]
+        self.client.wait.side_effect = task
 
-    def state(self, preview="preview-id", refine="refine-id", **changes):
-        state = {"version": 1, "prompt": recipe.SAMPLE_PROMPT, "preview_task_id": preview, "refine_task_id": refine, "creating": None}
+    def state(self, mesh="mesh-id", texture="texture-id", **changes):
+        state = {"version": 2, "prompt": recipe.SAMPLE_PROMPT, "mesh_task_id": mesh, "texture_task_id": texture, "creating": None}
         state.update(changes)
         recipe.save_state(self.output / "run.json", state)
         return state
@@ -43,19 +45,20 @@ class TextTo3dPropTests(unittest.TestCase):
     def test_new_run_sends_both_payloads_in_order(self):
         with patch("builtins.print") as print_output:
             recipe.run(output=self.output, client=self.client)
-        self.assertEqual(self.client.create.call_args_list[0].args, ("text-to-3d", PREVIEW_PAYLOAD))
-        self.assertEqual(self.client.create.call_args_list[1].args, ("text-to-3d", REFINE_PAYLOAD))
+        self.assertEqual(self.client.create.call_args_list[0].args, ("text-to-3d", MESH_PAYLOAD))
+        self.assertEqual(self.client.create.call_args_list[1].args, ("retexture", TEXTURE_PAYLOAD))
         downloads = [call.args[1].name for call in self.client.download.call_args_list]
-        self.assertEqual(downloads, ["preview-thumbnail.png", "textured-prop.glb", "textured-prop-thumbnail.png"])
+        self.assertEqual(downloads, ["mesh-thumbnail.png", "textured-prop.glb", "textured-prop-thumbnail.png"])
         self.assertIn("30 credits total", print_output.call_args.args[0])
         state_text = (self.output / "run.json").read_text()
-        self.assertEqual(json.loads(state_text)["refine_task_id"], "refine-id")
+        self.assertEqual(json.loads(state_text)["texture_task_id"], "texture-id")
         self.assertNotIn("https", state_text)
 
     def test_custom_prompt_reaches_the_payload(self):
         with patch("builtins.print"):
             recipe.run("A ceramic teapot", output=self.output, client=self.client)
         self.assertEqual(self.client.create.call_args_list[0].args[1]["prompt"], "A ceramic teapot")
+        self.assertEqual(self.client.create.call_args_list[1].args[1]["texture_prompt"], "A ceramic teapot")
         self.assertEqual(json.loads((self.output / "run.json").read_text())["prompt"], "A ceramic teapot")
 
     def test_resume_both_stages_never_creates(self):
@@ -63,22 +66,22 @@ class TextTo3dPropTests(unittest.TestCase):
         with patch("builtins.print") as print_output:
             recipe.run(resume=True, output=self.output, client=self.client)
         self.client.create.assert_not_called()
-        self.client.wait.assert_called_once_with("text-to-3d", "refine-id", label="refine")
-        self.assertIn("10 refine credits; preview stage excluded", print_output.call_args.args[0])
+        self.client.wait.assert_called_once_with("texture-id", label="texture")
+        self.assertIn("10 texture credits; mesh stage excluded", print_output.call_args.args[0])
 
-    def test_resume_preview_creates_only_refine(self):
-        self.state(refine=None)
-        self.client.create.side_effect = ["refine-id"]
+    def test_resume_mesh_creates_only_the_texture_task(self):
+        self.state(texture=None)
+        self.client.create.side_effect = ["texture-id"]
         with patch("builtins.print"):
             recipe.run(resume=True, output=self.output, client=self.client)
-        self.client.create.assert_called_once_with("text-to-3d", REFINE_PAYLOAD)
+        self.client.create.assert_called_once_with("retexture", TEXTURE_PAYLOAD)
 
-    def test_interrupt_after_preview_creation_keeps_its_id(self):
+    def test_interrupt_after_mesh_creation_keeps_its_id(self):
         self.client.wait.side_effect = KeyboardInterrupt
         with self.assertRaises(KeyboardInterrupt):
             recipe.run(output=self.output, client=self.client)
         state = json.loads((self.output / "run.json").read_text())
-        self.assertEqual((state["preview_task_id"], state["creating"]), ("preview-id", None))
+        self.assertEqual((state["mesh_task_id"], state["creating"]), ("mesh-id", None))
 
     def test_unknown_post_outcome_cannot_repeat_paid_creation(self):
         self.client.create.side_effect = requests.ConnectionError("lost response")
@@ -91,12 +94,12 @@ class TextTo3dPropTests(unittest.TestCase):
         self.assertEqual(self.client.create.call_count, 1)
 
     def test_refused_post_clears_the_marker_so_resume_creates_that_stage(self):
-        self.client.create.side_effect = ["preview-id", recipe.MeshyAPIError(402, "Insufficient credits")]
+        self.client.create.side_effect = ["mesh-id", recipe.MeshyAPIError(402, "Insufficient credits")]
         with patch("builtins.print"), self.assertRaises(recipe.MeshyAPIError):
             recipe.run(output=self.output, client=self.client)
         state = json.loads((self.output / "run.json").read_text())
-        self.assertEqual((state["preview_task_id"], state["refine_task_id"], state["creating"]), ("preview-id", None, None))
-        self.client.create.side_effect = ["refine-id"]
+        self.assertEqual((state["mesh_task_id"], state["texture_task_id"], state["creating"]), ("mesh-id", None, None))
+        self.client.create.side_effect = ["texture-id"]
         with patch("builtins.print"):
             recipe.run(resume=True, output=self.output, client=self.client)
         self.assertEqual(self.client.create.call_count, 3)
@@ -110,8 +113,8 @@ class TextTo3dPropTests(unittest.TestCase):
 
     def test_invalid_state_inputs_and_new_run_rejected_before_client(self):
         cases = [
-            {"version": True}, {"prompt": " "}, {"preview_task_id": None}, {"refine_task_id": "bad/id"},
-            {"creating": "anything"}, {"creating": "refine"}, {"extra": "secret"},
+            {"version": True}, {"version": 1}, {"prompt": " "}, {"mesh_task_id": None}, {"texture_task_id": "bad/id"},
+            {"creating": "anything"}, {"creating": "texture"}, {"extra": "secret"},
         ]
         with patch.object(recipe, "Meshy") as constructor:
             for changes in cases:

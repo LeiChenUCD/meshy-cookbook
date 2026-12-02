@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Meshy, MeshyAPIError, type Task } from "../../../shared/typescript/meshy.js";
+import { Meshy, MeshyAPIError, type FinishedTask } from "../../../shared/typescript/meshy.js";
 
 const DIRECTORY = import.meta.dirname;
 const SAMPLE_PROMPT =
@@ -99,7 +99,6 @@ export async function run(prompt?: string, image?: string, resume = false, outpu
   if (modelId === null) {
     modelId = await createStage(checkpoint, state, "model", () => client.create("image-to-3d", {
       image_url: imageUrl,
-      model_type: "smart-topology",
       ai_model: "meshy-t2",
       target_polycount: 1000,
       should_texture: false,
@@ -109,16 +108,16 @@ export async function run(prompt?: string, image?: string, resume = false, outpu
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  let model: Task | undefined;
+  let model: FinishedTask | undefined;
   let retextureId = state.retexture_task_id;
   if (retextureId === null) {
-    model = await client.wait("image-to-3d", modelId, "model");
-    await client.download(model.thumbnail_url, join(output, "low-poly-prop-thumbnail.png"));
+    model = await client.wait(modelId, "model");
+    await client.download(model.output.thumbnail_url, join(output, "low-poly-prop-thumbnail.png"));
     retextureId = await createStage(checkpoint, state, "retexture", () => client.create("retexture", {
       input_task_id: modelId,
-      ai_model: "meshy-7",
-      text_style_prompt: state.prompt,
-      enable_original_uv: false,
+      texture_model: "meshy-7",
+      texture_prompt: state.prompt,
+      uv_mode: "regenerate",
       enable_pbr: true,
       target_formats: ["glb"],
     }));
@@ -126,14 +125,14 @@ export async function run(prompt?: string, image?: string, resume = false, outpu
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  const task = await client.wait("retexture", retextureId, "retexture");
-  await client.download(task.model_urls.glb, join(output, "restyled-prop.glb"));
-  await client.download(task.thumbnail_url, join(output, "restyled-prop-thumbnail.png"));
-  const textures = task.texture_urls![0];
+  const task = await client.wait(retextureId, "retexture");
+  await client.download(task.output.model_urls.glb, join(output, "restyled-prop.glb"));
+  await client.download(task.output.thumbnail_url, join(output, "restyled-prop-thumbnail.png"));
+  const textures = task.output.texture_urls![0]; // enable_pbr asked for the metallic, roughness and normal maps
   await client.download(textures.base_color, join(output, "base-color.png"));
-  await client.download(textures.metallic, join(output, "metallic.png"));
-  await client.download(textures.roughness, join(output, "roughness.png"));
-  await client.download(textures.normal, join(output, "normal.png"));
+  await client.download(textures.metallic!, join(output, "metallic.png"));
+  await client.download(textures.roughness!, join(output, "roughness.png"));
+  await client.download(textures.normal!, join(output, "normal.png"));
   const credits = model !== undefined
     ? `${model.consumed_credits + task.consumed_credits} credits total`
     : `${task.consumed_credits} retexture credits; model stage excluded`;

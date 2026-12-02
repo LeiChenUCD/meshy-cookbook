@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Meshy, MeshyAPIError, type Task } from "../../../shared/typescript/meshy.js";
+import { Meshy, MeshyAPIError, type FinishedTask } from "../../../shared/typescript/meshy.js";
 
 const DIRECTORY = import.meta.dirname;
 const SAMPLE_IMAGE = join(DIRECTORY, "../input/sea-chest.png");
@@ -102,6 +102,7 @@ export async function run(image?: string, style?: string, resume = false, output
     modelId = await createStage(checkpoint, state, "model", () => client.create("image-to-3d", {
       image_url: imageUrl,
       should_texture: true,
+      texture_model: "meshy-7",
       enable_pbr: false,
       target_formats: ["glb"],
     }));
@@ -109,12 +110,12 @@ export async function run(image?: string, style?: string, resume = false, output
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  let model: Task | undefined;
+  let model: FinishedTask | undefined;
   let printId = state.print_task_id;
   if (printId === null) {
-    model = await client.wait("image-to-3d", modelId, "model");
-    await client.download(model.model_urls.glb, join(output, "textured-model.glb"));
-    await client.download(model.thumbnail_url, join(output, "textured-model-thumbnail.png"));
+    model = await client.wait(modelId, "model");
+    await client.download(model.output.model_urls.glb, join(output, "textured-model.glb"));
+    await client.download(model.output.thumbnail_url, join(output, "textured-model-thumbnail.png"));
     printId = await createStage(checkpoint, state, "print", () => client.create("print/multi-color", {
       input_task_id: modelId,
       max_colors: 4,
@@ -124,8 +125,8 @@ export async function run(image?: string, style?: string, resume = false, output
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  const task = await client.wait("print/multi-color", printId, "print");
-  await client.download(task.model_urls["3mf"]!, join(output, "multi-color-print.3mf"));
+  const task = await client.wait(printId, "print");
+  await client.download(task.output.model_urls["3mf"]!, join(output, "multi-color-print.3mf"));
   const credits = model !== undefined
     ? `${model.consumed_credits + task.consumed_credits} credits total`
     : `${task.consumed_credits} print credits; model stage excluded`;

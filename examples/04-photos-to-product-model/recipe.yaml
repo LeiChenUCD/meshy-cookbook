@@ -27,7 +27,8 @@ outputs:
 - usdz
 endpoints:
 - multi-image-to-3d
-model_policy: multi-image-to-3d omits ai_model, so it follows the current latest model.
+model_policy: multi-image-to-3d omits ai_model, so it follows the current latest model,
+  and textures with texture_model meshy-7.
 languages:
   python:
     runtime: Python 3.10+

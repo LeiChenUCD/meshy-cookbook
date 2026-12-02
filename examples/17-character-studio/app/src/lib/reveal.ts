@@ -85,16 +85,15 @@ function layers(
   bones: boolean
   playClip: boolean
 } {
-  const preview =
-    character.previewUrl ??
-    (character.textured ? undefined : character.modelUrl)
+  const mesh =
+    character.meshUrl ?? (character.textured ? undefined : character.modelUrl)
   const current = character.modelUrl
   switch (phase) {
     case "build":
       return { scan: false, wipe: false, bones: false, playClip: false }
     case "scan":
       return {
-        grayUrl: preview ?? current,
+        grayUrl: mesh ?? current,
         scan: true,
         wipe: false,
         bones: false,
@@ -102,7 +101,7 @@ function layers(
       }
     case "gray":
       return {
-        grayUrl: preview ?? current,
+        grayUrl: mesh ?? current,
         scan: false,
         wipe: false,
         bones: false,
@@ -110,7 +109,7 @@ function layers(
       }
     case "dissolve":
       return {
-        grayUrl: preview,
+        grayUrl: mesh,
         colorUrl: current,
         scan: false,
         wipe: true,

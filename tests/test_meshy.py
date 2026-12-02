@@ -21,12 +21,13 @@ hero = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hero)
 
 
-def task(endpoint, task_id):
-    return {"id": task_id, "status": "SUCCEEDED", "progress": 100,
-            "image_urls": ["https://example.invalid/concept?signature=private"],
-            "model_urls": {"glb": "https://example.invalid/model"},
-            "thumbnail_url": "https://example.invalid/preview",
-            "consumed_credits": 9 if endpoint == "text-to-image" else 35}
+def task(task_id, label=""):
+    return {"id": task_id, "type": "text-to-image" if task_id == "concept-id" else "image-to-3d",
+            "status": "SUCCEEDED", "progress": 100, "task_error": None,
+            "consumed_credits": 9 if task_id == "concept-id" else 35,
+            "output": {"image_urls": ["https://example.invalid/concept?signature=private"],
+                       "model_urls": {"glb": "https://example.invalid/model"},
+                       "thumbnail_url": "https://example.invalid/preview"}}
 
 
 class ResumeTests(unittest.TestCase):
@@ -48,21 +49,21 @@ class ResumeTests(unittest.TestCase):
         self.state()
         hero.run(resume=True, output=self.output, client=self.client)
         self.client.create.assert_not_called()
-        self.client.wait.assert_called_once_with("image-to-3d", "model-id")
+        self.client.wait.assert_called_once_with("model-id")
         self.assertEqual(self.client.download.call_count, 2)
 
     def test_resume_model_does_not_depend_on_expired_concept(self):
         self.state()
 
-        def expired_concept(endpoint, task_id):
-            if endpoint == "text-to-image":
+        def expired_concept(task_id):
+            if task_id == "concept-id":
                 raise MeshyAPIError(404, "expired concept")
-            return task(endpoint, task_id)
+            return task(task_id)
 
         self.client.wait.side_effect = expired_concept
         with patch("builtins.print") as print_output:
             hero.run(resume=True, output=self.output, client=self.client)
-        self.client.wait.assert_called_once_with("image-to-3d", "model-id")
+        self.client.wait.assert_called_once_with("model-id")
         self.client.create.assert_not_called()
         self.assertIn("35 model credits; concept stage excluded", print_output.call_args.args[0])
 
@@ -72,7 +73,8 @@ class ResumeTests(unittest.TestCase):
         hero.run(resume=True, output=self.output, client=self.client)
         self.client.create.assert_called_once_with("image-to-3d", {
             "ai_model": "meshy-7.1", "input_task_id": "concept-id", "geometry_resolution": "4k",
-            "should_texture": True, "enable_pbr": True, "texture_resolution": "4k", "target_formats": ["glb"],
+            "should_texture": True, "texture_model": "meshy-7", "enable_pbr": True, "texture_resolution": "4k",
+            "target_formats": ["glb"],
         })
         self.assertEqual(json.loads((self.output / "run.json").read_text())["model_task_id"], "model-id")
 
@@ -85,10 +87,10 @@ class ResumeTests(unittest.TestCase):
         self.assertIsNone(state["creating"])
 
     def test_interrupt_after_model_creation_resumes_without_new_tasks(self):
-        def interrupted(endpoint, task_id):
-            if endpoint == "image-to-3d":
+        def interrupted(task_id):
+            if task_id == "model-id":
                 raise KeyboardInterrupt
-            return task(endpoint, task_id)
+            return task(task_id)
 
         self.client.wait.side_effect = interrupted
         with self.assertRaises(KeyboardInterrupt):
@@ -157,23 +159,35 @@ class ClientTests(unittest.TestCase):
     def setUp(self):
         self.client = Meshy(api_key="offline-test", env_file=Path("/nonexistent/.env"))
 
-    def test_text_to_3d_is_the_only_v2_endpoint(self):
-        self.assertEqual(Meshy.url("text-to-3d"), "https://api.meshy.ai/openapi/v2/text-to-3d")
-        for endpoint in ("image-to-3d", "multi-image-to-3d", "text-to-image", "rigging", "retexture", "remesh"):
-            self.assertEqual(Meshy.url(endpoint), f"https://api.meshy.ai/openapi/v1/{endpoint}")
+    def test_every_endpoint_is_under_v2(self):
+        for endpoint in ("text-to-3d", "image-to-3d", "multi-image-to-3d", "text-to-image", "rigging", "retexture", "remesh", "print/analyze"):
+            self.assertEqual(Meshy.url(endpoint), f"https://api.meshy.ai/openapi/v2/{endpoint}")
+
+    def test_create_returns_the_task_id_and_get_reads_the_tasks_route(self):
+        created = MagicMock(status_code=202, ok=True, headers={"Retry-After": "5"})
+        created.json.return_value = {"id": "task-id", "type": "image-to-3d", "status": "PENDING", "output": None}
+        self.client.session.post = MagicMock(return_value=created)
+        with patch("builtins.print"):
+            self.assertEqual(self.client.create("image-to-3d", {"image_url": "x"}), "task-id")
+        self.assertEqual(self.client.session.post.call_args.args[0], "https://api.meshy.ai/openapi/v2/image-to-3d")
+        read = MagicMock(status_code=200, ok=True, headers={})
+        read.json.return_value = task("task-id")
+        self.client.session.get = MagicMock(return_value=read)
+        self.assertEqual(self.client.get("task-id")["output"]["model_urls"]["glb"], "https://example.invalid/model")
+        self.assertEqual(self.client.session.get.call_args.args[0], "https://api.meshy.ai/openapi/v2/tasks/task-id")
 
     @patch("shared.python.meshy.time.sleep")
     def test_transient_polling_errors_retry(self, sleep):
-        done = task("image-to-3d", "model-id")
+        done = task("model-id")
         self.client.get = MagicMock(side_effect=[requests.ConnectionError(), MeshyAPIError(503, "busy"), done])
-        self.assertEqual(self.client.wait("image-to-3d", "model-id"), done)
+        self.assertEqual(self.client.wait("model-id"), done)
         self.assertEqual(sleep.call_count, 2)
 
     @patch("shared.python.meshy.time.sleep")
     def test_create_waits_as_long_as_retry_after_asks(self, sleep):
         busy = MagicMock(status_code=429, ok=False, headers={"Retry-After": "7"}, text="busy")
         created = MagicMock(status_code=202, ok=True, headers={})
-        created.json.return_value = {"result": "task-id"}
+        created.json.return_value = {"id": "task-id", "status": "PENDING"}
         self.client.session.post = MagicMock(side_effect=[busy, created])
         with patch("builtins.print"):
             self.assertEqual(self.client.create("image-to-3d", {}), "task-id")
@@ -183,11 +197,11 @@ class ClientTests(unittest.TestCase):
     def test_polling_follows_retry_after_and_falls_back_to_five_seconds(self, sleep):
         def response(status, retry):
             r = MagicMock(status_code=200, ok=True, headers={"Retry-After": retry} if retry else {})
-            r.json.return_value = {"id": "x", "status": status, "progress": 50}
+            r.json.return_value = {"id": "x", "status": status, "progress": 50, "output": None}
             return r
         self.client.session.get = MagicMock(side_effect=[response("IN_PROGRESS", "2"), response("IN_PROGRESS", None), response("SUCCEEDED", "2")])
         with patch("builtins.print"):
-            self.client.wait("image-to-3d", "x")
+            self.client.wait("x")
         self.assertEqual([c.args[0] for c in sleep.call_args_list], [2.0, 5])
 
     def test_wait_defaults_to_the_documented_hour(self):
@@ -195,19 +209,20 @@ class ClientTests(unittest.TestCase):
 
     def test_terminal_and_auth_errors_do_not_retry(self):
         for status in ("FAILED", "CANCELED"):
-            self.client.get = MagicMock(return_value={"id": "x", "status": status, "task_error": {"message": "bad input"}})
+            self.client.get = MagicMock(return_value={"id": "x", "status": status, "output": None, "task_error": {
+                "type": "invalid_input", "code": "invalid_input", "message": "bad input", "doc_url": None}})
             with self.assertRaisesRegex(MeshyTaskError, "bad input"):
-                self.client.wait("image-to-3d", "x")
+                self.client.wait("x")
             self.client.get.assert_called_once()
         self.client.get = MagicMock(side_effect=MeshyAPIError(401, "unauthorized"))
         with self.assertRaises(MeshyAPIError):
-            self.client.wait("image-to-3d", "x")
+            self.client.wait("x")
         self.client.get.assert_called_once()
 
     def test_pending_task_times_out(self):
-        self.client.get = MagicMock(return_value={"id": "x", "status": "PENDING"})
+        self.client.get = MagicMock(return_value={"id": "x", "status": "PENDING", "output": None})
         with self.assertRaises(MeshyTimeoutError):
-            self.client.wait("image-to-3d", "x", timeout=0)
+            self.client.wait("x", timeout=0)
 
     def test_paid_post_network_error_is_not_retried(self):
         self.client.session.post = MagicMock(side_effect=requests.ConnectionError())
@@ -247,11 +262,11 @@ class ClientTests(unittest.TestCase):
 
     def test_product_model_without_renders_still_saves_its_files(self):
         script = ROOT / "examples/04-photos-to-product-model/python/main.py"
-        done = {"id": "model-id", "status": "SUCCEEDED", "progress": 100, "consumed_credits": 30,
-                "model_urls": {"glb": "https://example.invalid/glb", "usdz": "https://example.invalid/usdz"}}
+        output = {"model_urls": {"glb": "https://example.invalid/glb", "usdz": "https://example.invalid/usdz"}}
+        done = {"id": "model-id", "status": "SUCCEEDED", "progress": 100, "consumed_credits": 30}
         for renders in ({}, {"thumbnail_urls": None}):
             with self.subTest(renders=renders), patch.object(Meshy, "__init__", return_value=None), \
-                    patch.object(Meshy, "create", return_value="model-id"), patch.object(Meshy, "wait", return_value={**done, **renders}), \
+                    patch.object(Meshy, "create", return_value="model-id"), patch.object(Meshy, "wait", return_value={**done, "output": {**output, **renders}}), \
                     patch.object(Meshy, "download") as download, patch.object(sys, "argv", [str(script)]), patch("builtins.print"):
                 runpy.run_path(str(script), run_name="__main__")
                 self.assertEqual([call.args[1].name for call in download.call_args_list], ["armchair.glb", "armchair.usdz"])

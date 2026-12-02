@@ -5,7 +5,7 @@ import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/prom
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import Module, { type Manifold as Solid } from "manifold-3d";
-import { Meshy, MeshyAPIError, type Printability, type Task } from "../../../shared/typescript/meshy.js";
+import { Meshy, MeshyAPIError, type Printability } from "../../../shared/typescript/meshy.js";
 
 const DIRECTORY = import.meta.dirname;
 const SAMPLE_IMAGE = join(DIRECTORY, "../input/sunburst-knob.png");
@@ -262,9 +262,9 @@ export async function run(screw?: string, image?: string, resume = false, output
     state.creating = null;
   }
   await saveState(checkpoint, state);
-  const model: Task = await client.wait("image-to-3d", modelId, "model");
-  await client.download(model.model_urls.stl!, join(output, "model.stl"));
-  await client.download(model.thumbnail_url, join(output, "model-thumbnail.png"));
+  const model = await client.wait(modelId, "model");
+  await client.download(model.output.model_urls.stl!, join(output, "model.stl"));
+  await client.download(model.output.thumbnail_url, join(output, "model-thumbnail.png"));
 
   // Size the knob and cut the thread. This runs on your computer and costs nothing.
   const [vertices, triangles, replaced] = closeGaps(...(await readStl(join(output, "model.stl"))));
@@ -293,9 +293,9 @@ export async function run(screw?: string, image?: string, resume = false, output
       printer_type: "fdm",
       intended_print_height_mm: height,
     });
-    const report = (await client.wait("print/analyze", checkId, "check")).printability as Printability;
+    const report = (await client.wait(checkId, "check")).output.printability as Printability;
     reports[name] = report;
-    const ratio = report.thin_walls?.thin_area_ratio; // null when Meshy couldn't measure the walls
+    const ratio = report.thin_walls.thin_area_ratio; // null when Meshy couldn't measure the walls
     const thin = ratio == null ? "unmeasured" : `${(ratio * 100).toFixed(1)}%`;
     console.log(
       `Printability ${name.replace("_", " ")}: ${report.status}, watertight ${report.metrics.is_watertight ? "yes" : "no"}, `

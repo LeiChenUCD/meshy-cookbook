@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Meshy, MeshyAPIError, type Task } from "../../../shared/typescript/meshy.js";
+import { Meshy, MeshyAPIError, type FinishedTask } from "../../../shared/typescript/meshy.js";
 
 const DIRECTORY = import.meta.dirname;
 const SAMPLE_IMAGE = join(DIRECTORY, "../input/sea-chest.png");
@@ -99,6 +99,7 @@ export async function run(image?: string, polycount?: number, resume = false, ou
     modelId = await createStage(checkpoint, state, "model", () => client.create("image-to-3d", {
       image_url: imageUrl,
       should_texture: true,
+      texture_model: "meshy-7",
       enable_pbr: true,
       target_formats: ["glb"],
     }));
@@ -106,12 +107,12 @@ export async function run(image?: string, polycount?: number, resume = false, ou
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  let model: Task | undefined;
+  let model: FinishedTask | undefined;
   let remeshId = state.remesh_task_id;
   if (remeshId === null) {
-    model = await client.wait("image-to-3d", modelId, "model");
-    await client.download(model.model_urls.glb, join(output, "dense-prop.glb"));
-    await client.download(model.thumbnail_url, join(output, "dense-prop-thumbnail.png"));
+    model = await client.wait(modelId, "model");
+    await client.download(model.output.model_urls.glb, join(output, "dense-prop.glb"));
+    await client.download(model.output.thumbnail_url, join(output, "dense-prop-thumbnail.png"));
     remeshId = await createStage(checkpoint, state, "remesh", () => client.create("remesh", {
       input_task_id: modelId,
       topology: "quad",
@@ -122,10 +123,10 @@ export async function run(image?: string, polycount?: number, resume = false, ou
     state.creating = null;
     await saveState(checkpoint, state);
   }
-  const task = await client.wait("remesh", remeshId, "remesh");
-  await client.download(task.model_urls.glb, join(output, "simplified-prop.glb"));
-  await client.download(task.model_urls.fbx!, join(output, "simplified-prop.fbx"));
-  await client.download(task.thumbnail_url, join(output, "simplified-prop-thumbnail.png"));
+  const task = await client.wait(remeshId, "remesh");
+  await client.download(task.output.model_urls.glb, join(output, "simplified-prop.glb"));
+  await client.download(task.output.model_urls.fbx!, join(output, "simplified-prop.fbx"));
+  await client.download(task.output.thumbnail_url, join(output, "simplified-prop-thumbnail.png"));
   const credits = model !== undefined
     ? `${model.consumed_credits + task.consumed_credits} credits total`
     : `${task.consumed_credits} remesh credits; model stage excluded`;

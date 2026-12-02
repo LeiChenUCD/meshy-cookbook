@@ -98,7 +98,7 @@ def run(prompt: str | None = None, resume: bool = False, output: Path = OUTPUT, 
                 {
                     "ai_model": "gpt-image-2-5-sunburst",
                     "prompt": state["prompt"],
-                    "remove_background": True,
+                    "background": "transparent",
                 },
             )
         state.update(concept_task_id=concept_id, creating=None)
@@ -106,8 +106,8 @@ def run(prompt: str | None = None, resume: bool = False, output: Path = OUTPUT, 
     concept = None
     task_id = state["model_task_id"]
     if task_id is None:
-        concept = client.wait("text-to-image", concept_id)
-        client.download(concept["image_urls"][0], output / "hero-prop-concept.png")
+        concept = client.wait(concept_id)
+        client.download(concept["output"]["image_urls"][0], output / "hero-prop-concept.png")
         with creating(checkpoint, state, "model"):
             task_id = client.create(
                 "image-to-3d",
@@ -116,6 +116,7 @@ def run(prompt: str | None = None, resume: bool = False, output: Path = OUTPUT, 
                     "input_task_id": concept_id,
                     "geometry_resolution": "4k",
                     "should_texture": True,
+                    "texture_model": "meshy-7",
                     "enable_pbr": True,
                     "texture_resolution": "4k",
                     "target_formats": ["glb"],
@@ -123,9 +124,9 @@ def run(prompt: str | None = None, resume: bool = False, output: Path = OUTPUT, 
             )
         state.update(model_task_id=task_id, creating=None)
         save_state(checkpoint, state)
-    task = client.wait("image-to-3d", task_id)
-    client.download(task["model_urls"]["glb"], output / "hero-prop.glb")
-    client.download(task["thumbnail_url"], output / "hero-prop-thumbnail.png")
+    task = client.wait(task_id)
+    client.download(task["output"]["model_urls"]["glb"], output / "hero-prop.glb")
+    client.download(task["output"]["thumbnail_url"], output / "hero-prop-thumbnail.png")
     credits = (
         f"{concept['consumed_credits'] + task['consumed_credits']} credits total"
         if concept is not None

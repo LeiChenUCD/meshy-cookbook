@@ -18,21 +18,23 @@ spec.loader.exec_module(rigged)
 
 MODEL_PAYLOAD = {
     "pose_mode": "a-pose", "should_remesh": True, "target_polycount": 30000,
-    "should_texture": True, "enable_pbr": True, "target_formats": ["glb"],
+    "should_texture": True, "texture_model": "meshy-7", "enable_pbr": True, "target_formats": ["glb"],
 }
 RIG_PAYLOAD = {"input_task_id": "model-id", "height_meters": 1.8}
 
 
-def task(endpoint, task_id):
-    base = {"id": task_id, "status": "SUCCEEDED", "progress": 100, "consumed_credits": 5 if endpoint == "rigging" else 30}
-    if endpoint == "rigging":
-        base["result"] = {
+def task(task_id, label=""):
+    rig = task_id == "rig-id"
+    base = {"id": task_id, "type": "rig" if rig else "image-to-3d", "status": "SUCCEEDED", "progress": 100,
+            "consumed_credits": 5 if rig else 30, "task_error": None}
+    if rig:
+        base["output"] = {
             "rigged_character_glb_url": "https://example.invalid/rig.glb?signature=private",
             "rigged_character_fbx_url": "https://example.invalid/rig.fbx",
             "basic_animations": {"walking_glb_url": "https://example.invalid/walk.glb", "running_glb_url": "https://example.invalid/run.glb"},
         }
     else:
-        base.update(model_urls={"glb": "https://example.invalid/model"}, thumbnail_url="https://example.invalid/preview")
+        base["output"] = {"model_urls": {"glb": "https://example.invalid/model"}, "thumbnail_url": "https://example.invalid/preview"}
     return base
 
 
@@ -43,7 +45,7 @@ class RiggedCharacterTests(unittest.TestCase):
         self.output = Path(self.directory.name)
         self.client = MagicMock()
         self.client.create.side_effect = ["model-id", "rig-id"]
-        self.client.wait.side_effect = lambda endpoint, task_id, label="": task(endpoint, task_id)
+        self.client.wait.side_effect = task
 
     def state(self, model="model-id", rig="rig-id", **changes):
         state = {"version": 1, "image": str(rigged.SAMPLE), "model_task_id": model, "rig_task_id": rig, "creating": None}
@@ -71,7 +73,7 @@ class RiggedCharacterTests(unittest.TestCase):
         with patch("builtins.print") as print_output:
             rigged.run(resume=True, output=self.output, client=self.client)
         self.client.create.assert_not_called()
-        self.client.wait.assert_called_once_with("rigging", "rig-id", label="rig")
+        self.client.wait.assert_called_once_with("rig-id", label="rig")
         self.assertIn("5 rig credits; model stage excluded", print_output.call_args.args[0])
 
     def test_resume_model_creates_only_rig(self):
