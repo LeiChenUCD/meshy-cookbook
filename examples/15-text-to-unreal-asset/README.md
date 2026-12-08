@@ -207,7 +207,7 @@ Each asset is a new run of about 39 credits, and a second try at the image alone
 
 **Meshy CLI commands:** `meshy text-to-image create --ai-model gpt-image-2 --prompt <prompt> --async` → `meshy text-to-image wait` → `meshy image-to-3d create --input-task-id <image task id> --texture-model meshy-7 --enable-pbr true --texture-resolution 4k --target-formats glb --async` → `meshy image-to-3d wait` → `meshy image-to-3d get <id> -o MeshyAssets/charging-dock.glb`\
 **Endpoints:** `POST /openapi/v1/text-to-image` → `POST /openapi/v1/image-to-3d` with the image's `input_task_id` → `GET /openapi/v1/image-to-3d/:id`\
-The Meshy CLI calls API v1 today. A version that uses API v2 is coming soon, and this recipe moves to it then.\
+**API version:** The Meshy CLI calls API v1 today. A version that uses API v2 is coming soon, and this recipe moves to it then.\
 **Unreal side:** Unreal MCP (Experimental) in Unreal Engine 5.8 at `http://127.0.0.1:8000/mcp`, over HTTP. The agent places the asset with `SceneTools.add_to_scene_from_asset`; the GLB is imported by hand with Interchange's default options.\
 **Requires:** Node.js 22.12+ · Meshy CLI 0.8.5+ · the meshy-3d-agent skills · a paid Meshy plan · Unreal Engine 5.8 · a coding agent with terminal access\
 **Files:** [Prompts](agent/prompts.md) · [Setup commands and MCP client configurations](agent/README.md)\

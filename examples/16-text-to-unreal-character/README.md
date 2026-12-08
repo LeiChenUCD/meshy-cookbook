@@ -215,7 +215,7 @@ Rigging works on humanoid characters: two arms, two legs and a head. Animals, ve
 
 **Meshy CLI commands:** `meshy text-to-image create --ai-model gpt-image-2-5-flare --pose-mode a-pose --aspect-ratio 3:4 --async` → `meshy text-to-image wait -o` → `meshy image-to-3d create --input-task-id <image task> --model-type smart-topology --ai-model meshy-t2.5 --target-polycount 30000 --texture-model meshy-7 --enable-pbr true --texture-resolution 2k --pose-mode a-pose --async` → `meshy image-to-3d wait` → `meshy rigging create --input-task-id <model task> --height-meters 1.8 --async` → `meshy rigging wait -o --all-assets`\
 **Endpoints:** `POST /openapi/v1/text-to-image` → `GET /openapi/v1/text-to-image/:id`, then `POST /openapi/v1/image-to-3d` → `GET /openapi/v1/image-to-3d/:id`, then `POST /openapi/v1/rigging` → `GET /openapi/v1/rigging/:id`\
-The Meshy CLI calls API v1 today. A version that uses API v2 is coming soon, and this recipe moves to it then.\
+**API version:** The Meshy CLI calls API v1 today. A version that uses API v2 is coming soon, and this recipe moves to it then.\
 **Unreal side:** Unreal Engine 5.8's Interchange import with its default options for the character, and **Import Only Animations** with **Skeleton** set for the walk and run; the IK Retargeter with an automatically generated retargeter for the mannequin animations. Optionally, Unreal MCP (Experimental) places the character with its scene and actor tools and checks the placement with line traces.\
 **Requires:** Node.js 22.12+ · Meshy CLI 0.8.3+ · the meshy-3d-agent skills · a paid Meshy plan · Unreal Engine 5.8 · a coding agent with terminal access · Unreal MCP for the optional placement\
 **Files:** [Prompts](agent/prompts.md) · [Setup commands](agent/README.md)\
